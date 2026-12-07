@@ -1,0 +1,48 @@
+{
+    "name": "brendonpietro/laravel-admin-panel",
+    "description": "A fully custom, reusable admin panel for Laravel: SCSS design system, Blade/Livewire components, auth, roles and permissions, audit log, settings, importer/exporter and dashboard widgets.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["laravel", "admin", "panel", "dashboard", "livewire"],
+    "authors": [
+        {
+            "name": "Brendon Pietro"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "illuminate/support": "^13.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.0",
+        "orchestra/testbench": "^11.0",
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "BrendonPietro\\AdminPanel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "BrendonPietro\\AdminPanel\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "pint",
+        "lint:test": "pint --test"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "BrendonPietro\\AdminPanel\\AdminPanelServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
