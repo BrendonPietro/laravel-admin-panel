@@ -1,0 +1,175 @@
+<?php
+
+namespace BrendonPietro\AdminPanel\Tables;
+
+use Closure;
+use Illuminate\Support\Str;
+use LogicException;
+
+/**
+ * An action on one row: a link, or a method run on the server.
+ *
+ *     Action::make('edit', __('Edit'))->icon('pencil')->url(fn ($product) => route('products.edit', $product)),
+ *     Action::make('delete', __('Delete'))->icon('trash')->danger()
+ *         ->confirm(__('products.delete_confirm'))
+ *         ->visible(fn ($product) => auth()->user()->can('delete', $product))
+ *         ->handle(function ($product) {
+ *             $product->delete();
+ *             $this->toast('success', __('products.deleted'));
+ *         }),
+ *
+ * Server actions load the record through the table's query() and check
+ * visible() again before running, so hidden actions cannot be called.
+ */
+class Action
+{
+    protected ?string $icon = null;
+
+    protected string $variant = 'ghost';
+
+    protected ?Closure $url = null;
+
+    protected bool $newTab = false;
+
+    protected ?Closure $handler = null;
+
+    protected bool|Closure $visible = true;
+
+    /** @var array{message: ?string, title: ?string, button: ?string}|null */
+    protected ?array $confirmation = null;
+
+    final protected function __construct(
+        public readonly string $name,
+        protected readonly ?string $label,
+    ) {}
+
+    public static function make(string $name, ?string $label = null): static
+    {
+        return new static($name, $label);
+    }
+
+    public function label(): string
+    {
+        return $this->label ?? Str::headline($this->name);
+    }
+
+    public function icon(string $icon): static
+    {
+        $this->icon = $icon;
+
+        return $this;
+    }
+
+    /**
+     * Button variant: ghost (default), any theme color, or outline.
+     */
+    public function variant(string $variant): static
+    {
+        $this->variant = $variant;
+
+        return $this;
+    }
+
+    /**
+     * Shows the action in the danger color and confirms with a danger button.
+     */
+    public function danger(): static
+    {
+        return $this->variant('danger');
+    }
+
+    public function url(Closure $url, bool $newTab = false): static
+    {
+        $this->url = $url;
+        $this->newTab = $newTab;
+
+        return $this;
+    }
+
+    public function handle(Closure $handler): static
+    {
+        $this->handler = $handler;
+
+        return $this;
+    }
+
+    /**
+     * Asks before running. Texts default to the generic confirmation, or to the
+     * delete confirmation for danger actions.
+     */
+    public function confirm(?string $message = null, ?string $title = null, ?string $button = null): static
+    {
+        $this->confirmation = ['message' => $message, 'title' => $title, 'button' => $button];
+
+        return $this;
+    }
+
+    public function visible(bool|Closure $visible): static
+    {
+        $this->visible = $visible;
+
+        return $this;
+    }
+
+    public function getIcon(): ?string
+    {
+        return $this->icon;
+    }
+
+    public function getVariant(): string
+    {
+        return $this->variant;
+    }
+
+    public function isDanger(): bool
+    {
+        return $this->variant === 'danger';
+    }
+
+    public function opensInNewTab(): bool
+    {
+        return $this->newTab;
+    }
+
+    /**
+     * @return array{message: string, title: ?string, button: ?string}|null
+     */
+    public function getConfirmation(): ?array
+    {
+        if ($this->confirmation === null) {
+            return null;
+        }
+
+        $prefix = $this->isDanger() ? 'admin-panel::messages.confirm_delete_' : 'admin-panel::messages.confirm_';
+
+        return [
+            'message' => $this->confirmation['message'] ?? (string) __($prefix.'message'),
+            'title' => $this->confirmation['title'] ?? (string) __($prefix.'title'),
+            'button' => $this->confirmation['button'] ?? ($this->isDanger() ? $this->label() : null),
+        ];
+    }
+
+    public function isVisible(mixed ...$arguments): bool
+    {
+        return $this->visible instanceof Closure ? (bool) ($this->visible)(...$arguments) : $this->visible;
+    }
+
+    public function hasHandler(): bool
+    {
+        return $this->handler !== null;
+    }
+
+    public function getUrl(mixed $record): ?string
+    {
+        return $this->url ? ($this->url)($record) : null;
+    }
+
+    public function run(mixed ...$arguments): mixed
+    {
+        if ($this->handler === null) {
+            throw new LogicException("Table action [{$this->name}] has no handler.");
+        }
+
+        return ($this->handler)(...$arguments);
+    }
+}
