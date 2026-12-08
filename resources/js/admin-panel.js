@@ -12,6 +12,7 @@
  *     AdminPanel.toast.success('Saved', { title, duration })
  *     AdminPanel.confirm({ message, variant: 'danger' }).then((ok) => …)
  *     AdminPanel.openModal('name') / AdminPanel.closeModal('name')
+ *     AdminPanel.masks.plate = 'aaa-9*99'               // custom mask, then <x-admin-panel::input mask="plate">
  *
  * Browser events (also what Livewire's $this->dispatch() sends):
  *     toast           { type, message, title?, duration? }
@@ -19,6 +20,8 @@
  *     open-modal      'name' or { name }
  *     close-modal     'name' or { name }
  */
+
+import { mask, masks, registerFormComponents } from './forms.js';
 
 const TOAST_TYPES = ['success', 'error', 'warning', 'info'];
 
@@ -71,6 +74,9 @@ const api = {
     confirm,
     openModal: (name) => dispatch('open-modal', { name }),
     closeModal: (name) => dispatch('close-modal', { name }),
+    // Input masks: AdminPanel.masks.plate = 'aaa-9*99';
+    masks,
+    mask,
 };
 
 window.AdminPanel = Object.assign(window.AdminPanel || {}, api);
@@ -78,6 +84,8 @@ window.AdminPanel = Object.assign(window.AdminPanel || {}, api);
 // Alpine components -----------------------------------------------------------
 
 function registerComponents(Alpine) {
+    registerFormComponents(Alpine);
+
     Alpine.data('apModal', (name, open = false, closeable = true) => ({
         name,
         isOpen: open,
