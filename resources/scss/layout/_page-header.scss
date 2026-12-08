@@ -1,0 +1,33 @@
+@use '../functions' as f;
+
+.ap-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: f.space('4');
+    margin-block-end: f.space('6');
+}
+
+.ap-page-header__heading {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('2');
+    min-width: 0;
+}
+
+.ap-page-header__title {
+    font-size: f.token('font-size-2xl');
+}
+
+.ap-page-header__description {
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-page-header__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('2');
+}

@@ -1,0 +1,124 @@
+@use 'sass:color';
+@use 'sass:map';
+@use 'sass:math';
+@use 'settings' as s;
+
+// All theme colors, keyed by name.
+@function theme-colors() {
+    @return map.merge(
+        (
+            'primary': s.$primary,
+            'secondary': s.$secondary,
+            'accent': s.$accent,
+            'success': s.$success,
+            'warning': s.$warning,
+            'danger': s.$danger,
+            'info': s.$info,
+        ),
+        s.$extra-theme-colors
+    );
+}
+
+// Shade steps: negative mixes with white, positive with black.
+$shade-steps: (
+    50: -90%,
+    100: -80%,
+    200: -60%,
+    300: -40%,
+    400: -20%,
+    500: 0%,
+    600: 15%,
+    700: 30%,
+    800: 45%,
+    900: 60%,
+) !default;
+
+// Rounds the channels of a computed color so it compiles to a plain hex value.
+@function round-color($color) {
+    @return rgb(
+        math.round(color.channel($color, 'red', $space: rgb)),
+        math.round(color.channel($color, 'green', $space: rgb)),
+        math.round(color.channel($color, 'blue', $space: rgb)),
+        color.channel($color, 'alpha', $space: rgb)
+    );
+}
+
+@function mix($a, $b, $weight) {
+    @return round-color(color.mix($a, $b, $weight));
+}
+
+@function shade($color, $step) {
+    $amount: map.get($shade-steps, $step);
+
+    @if $amount == null {
+        @error 'Unknown shade step `#{$step}`.';
+    }
+
+    @if $amount < 0 {
+        @return mix(#fff, $color, math.abs($amount));
+    }
+
+    @if $amount > 0 {
+        @return mix(#000, $color, $amount);
+    }
+
+    @return $color;
+}
+
+// WCAG relative luminance.
+@function luminance($color) {
+    $rgb: (
+        'r': color.channel($color, 'red', $space: rgb),
+        'g': color.channel($color, 'green', $space: rgb),
+        'b': color.channel($color, 'blue', $space: rgb),
+    );
+
+    @each $name, $value in $rgb {
+        $value: math.div($value, 255);
+
+        @if $value <= 0.03928 {
+            $value: math.div($value, 12.92);
+        } @else {
+            $value: math.pow(math.div($value + 0.055, 1.055), 2.4);
+        }
+
+        $rgb: map.merge($rgb, ($name: $value));
+    }
+
+    @return 0.2126 * map.get($rgb, 'r') + 0.7152 * map.get($rgb, 'g') + 0.0722 * map.get($rgb, 'b');
+}
+
+@function contrast-ratio($a, $b) {
+    $la: luminance($a);
+    $lb: luminance($b);
+
+    @return math.div(math.max($la, $lb) + 0.05, math.min($la, $lb) + 0.05);
+}
+
+// Readable text color (white or near-black) on top of $background.
+@function contrast-color($background, $dark: #111827, $light: #fff) {
+    @if contrast-ratio($background, $light) >= contrast-ratio($background, $dark) {
+        @return $light;
+    }
+
+    @return $dark;
+}
+
+// Reference to a runtime token: token('primary-600') -> var(--ap-primary-600).
+@function token($name) {
+    @return var(--ap-#{$name});
+}
+
+@function space($key) {
+    @return token('space-#{$key}');
+}
+
+@function breakpoint($name) {
+    $value: map.get(s.$breakpoints, $name);
+
+    @if $value == null {
+        @error 'Unknown breakpoint `#{$name}`. Known: #{map.keys(s.$breakpoints)}.';
+    }
+
+    @return $value;
+}

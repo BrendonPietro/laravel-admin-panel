@@ -1,0 +1,46 @@
+@use '../functions' as f;
+
+.ap-card {
+    min-width: 0;
+    border: 1px solid f.token('border-color');
+    border-radius: f.token('radius-lg');
+    background: f.token('surface');
+    box-shadow: f.token('shadow-sm');
+}
+
+.ap-card__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: f.space('3');
+    padding: f.space('4') f.space('5');
+    border-block-end: 1px solid f.token('border-color');
+}
+
+.ap-card__title {
+    font-size: f.token('font-size-lg');
+}
+
+.ap-card__description {
+    margin-block-start: f.space('1');
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-card__body {
+    padding: f.space('5');
+}
+
+.ap-card__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: f.space('2');
+    padding: f.space('4') f.space('5');
+    border-block-start: 1px solid f.token('border-color');
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+    background: f.token('surface-muted');
+}

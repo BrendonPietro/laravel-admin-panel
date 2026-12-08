@@ -1,0 +1,36 @@
+// -----------------------------------------------------------------------------
+// brendonpietro/laravel-admin-panel — design system entry point.
+//
+// Use it from the app's Vite entry (e.g. resources/scss/admin.scss), passing
+// any token from _settings.scss to theme the panel:
+//
+//   @use '../../vendor/brendonpietro/laravel-admin-panel/resources/scss/admin-panel' as ap with (
+//       $primary: #0f3d5e,
+//   );
+//
+// Functions and mixins are forwarded too: ap.token('primary-600'), @include ap.up('md').
+// -----------------------------------------------------------------------------
+
+@forward 'settings';
+@forward 'functions';
+@forward 'mixins';
+
+@use 'base/root';
+@use 'base/reset';
+@use 'base/typography';
+
+// Components come before layout, so layout parts can adjust them
+// (e.g. hiding the sidebar's close button on desktop).
+@use 'components/icon';
+@use 'components/button';
+@use 'components/card';
+@use 'components/breadcrumbs';
+@use 'components/avatar';
+
+@use 'layout/grid';
+@use 'layout/shell';
+@use 'layout/sidebar';
+@use 'layout/topbar';
+@use 'layout/page-header';
+
+@use 'utilities/utilities';

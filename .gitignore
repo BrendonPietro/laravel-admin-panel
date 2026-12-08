@@ -6,3 +6,5 @@ composer.lock
 /.vscode
 .DS_Store
 Thumbs.db
+/build
+/node_modules

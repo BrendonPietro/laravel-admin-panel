@@ -1,0 +1,72 @@
+@use '../settings' as s;
+@use '../functions' as f;
+
+// Runtime tokens. Apps can also override any of them in plain CSS.
+:root {
+    @each $name, $color in f.theme-colors() {
+        --ap-#{$name}: #{$color};
+        --ap-#{$name}-contrast: #{f.contrast-color($color)};
+
+        @each $step, $amount in f.$shade-steps {
+            --ap-#{$name}-#{$step}: #{f.shade($color, $step)};
+        }
+    }
+
+    --ap-body-bg: #{s.$body-bg};
+    --ap-surface: #{s.$surface};
+    --ap-surface-muted: #{s.$surface-muted};
+    --ap-border-color: #{s.$border-color};
+    --ap-text-color: #{s.$text-color};
+    --ap-text-muted: #{s.$text-muted};
+    --ap-link-color: #{s.$link-color};
+    --ap-focus-ring-color: #{s.$focus-ring-color};
+
+    --ap-sidebar-bg: #{s.$sidebar-bg};
+    --ap-sidebar-fg: #{s.$sidebar-fg};
+    --ap-sidebar-fg-active: #{s.$sidebar-fg-active};
+    --ap-sidebar-heading-color: #{s.$sidebar-heading-color};
+    --ap-sidebar-hover-bg: #{f.mix(s.$sidebar-fg-active, s.$sidebar-bg, 8%)};
+    --ap-sidebar-active-bg: #{f.mix(s.$sidebar-fg-active, s.$sidebar-bg, 14%)};
+    --ap-sidebar-border-color: #{f.mix(s.$sidebar-fg-active, s.$sidebar-bg, 12%)};
+    --ap-sidebar-accent: #{s.$sidebar-accent};
+
+    --ap-font-family-base: #{s.$font-family-base};
+    --ap-font-family-heading: #{s.$font-family-heading};
+    --ap-font-family-mono: #{s.$font-family-mono};
+    --ap-line-height-base: #{s.$line-height-base};
+    --ap-line-height-tight: #{s.$line-height-tight};
+    --ap-heading-font-weight: #{s.$heading-font-weight};
+
+    @each $name, $size in s.$font-sizes {
+        --ap-font-size-#{$name}: #{$size};
+    }
+
+    @each $name, $weight in s.$font-weights {
+        --ap-font-weight-#{$name}: #{$weight};
+    }
+
+    @each $name, $space in s.$spacers {
+        --ap-space-#{$name}: #{$space};
+    }
+
+    @each $name, $radius in s.$radii {
+        --ap-radius-#{$name}: #{$radius};
+    }
+
+    @each $name, $shadow in s.$shadows {
+        --ap-shadow-#{$name}: #{$shadow};
+    }
+
+    @each $name, $z in s.$z-indexes {
+        --ap-z-#{$name}: #{$z};
+    }
+
+    --ap-transition-duration: #{s.$transition-duration};
+    --ap-transition-easing: #{s.$transition-easing};
+
+    --ap-sidebar-width: #{s.$sidebar-width};
+    --ap-topbar-height: #{s.$topbar-height};
+    --ap-content-max-width: #{s.$content-max-width};
+    --ap-content-padding-x: #{s.$content-padding-x};
+    --ap-grid-gap: #{s.$grid-gap};
+}

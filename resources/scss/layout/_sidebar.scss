@@ -1,0 +1,205 @@
+@use '../settings' as s;
+@use '../functions' as f;
+@use '../mixins' as m;
+
+.ap-sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: f.token('z-sidebar');
+    display: flex;
+    flex-direction: column;
+    width: f.token('sidebar-width');
+    max-width: 85vw;
+    background: f.token('sidebar-bg');
+    color: f.token('sidebar-fg');
+
+    // Off-canvas drawer on small screens.
+    @include m.down(s.$sidebar-breakpoint) {
+        visibility: hidden;
+        transform: translateX(-100%);
+        box-shadow: f.token('shadow-lg');
+        // Hidden only after the slide-out ends…
+        transition:
+            transform f.token('transition-duration') f.token('transition-easing'),
+            visibility 0s linear f.token('transition-duration');
+
+        &.is-open {
+            visibility: visible;
+            transform: none;
+            // …but visible at once when opening, so focus can move into it.
+            transition: transform f.token('transition-duration') f.token('transition-easing');
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            transition: none !important;
+        }
+    }
+}
+
+.ap-sidebar__header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: f.space('3');
+    height: f.token('topbar-height');
+    padding-inline: f.space('5') f.space('3');
+    border-block-end: 1px solid f.token('sidebar-border-color');
+}
+
+.ap-sidebar__brand {
+    display: flex;
+    align-items: center;
+    gap: f.space('3');
+    min-width: 0;
+    color: f.token('sidebar-fg-active');
+    font-size: f.token('font-size-lg');
+    font-weight: f.token('font-weight-semibold');
+    text-decoration: none;
+
+    img {
+        width: auto;
+        max-height: 2.25rem;
+    }
+
+    span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.ap-sidebar__close {
+    color: f.token('sidebar-fg');
+
+    &:hover {
+        background: f.token('sidebar-hover-bg');
+        color: f.token('sidebar-fg-active');
+    }
+
+    @include m.up(s.$sidebar-breakpoint) {
+        display: none;
+    }
+}
+
+.ap-sidebar__nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: f.space('4') f.space('3');
+    overscroll-behavior: contain;
+}
+
+.ap-sidebar__footer {
+    flex-shrink: 0;
+    padding: f.space('3');
+    border-block-start: 1px solid f.token('sidebar-border-color');
+}
+
+// Navigation ------------------------------------------------------------------
+
+.ap-nav__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    list-style: none;
+}
+
+.ap-nav__group + .ap-nav__group,
+.ap-nav__item + .ap-nav__group,
+.ap-nav__group + .ap-nav__item {
+    margin-block-start: f.space('5');
+}
+
+.ap-nav__heading {
+    padding: 0 f.space('3') f.space('2');
+    color: f.token('sidebar-heading-color');
+    font-size: f.token('font-size-xs');
+    font-weight: f.token('font-weight-semibold');
+}
+
+.ap-nav__link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: f.space('3');
+    width: 100%;
+    min-height: 2.5rem;
+    padding: f.space('2') f.space('3');
+    border-radius: f.token('radius-md');
+    color: inherit;
+    font-size: f.token('font-size-sm');
+    font-weight: f.token('font-weight-medium');
+    text-align: start;
+    text-decoration: none;
+
+    @include m.transition(background-color, color);
+
+    &:hover {
+        background: f.token('sidebar-hover-bg');
+        color: f.token('sidebar-fg-active');
+    }
+
+    &.is-active {
+        background: f.token('sidebar-active-bg');
+        color: f.token('sidebar-fg-active');
+
+        &::before {
+            content: '';
+            position: absolute;
+            inset-block: f.space('2');
+            inset-inline-start: 0;
+            width: 3px;
+            border-radius: f.token('radius-full');
+            background: f.token('sidebar-accent');
+        }
+    }
+
+    .ap-icon {
+        opacity: 0.85;
+    }
+
+    &:hover .ap-icon,
+    &.is-active .ap-icon {
+        opacity: 1;
+    }
+}
+
+.ap-nav__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ap-nav__chevron {
+    @include m.transition(transform);
+
+    [aria-expanded='true'] > & {
+        transform: rotate(180deg);
+    }
+}
+
+.ap-nav__badge {
+    padding: 0 f.space('2');
+    border-radius: f.token('radius-full');
+    background: f.token('sidebar-accent');
+    color: f.token('sidebar-bg');
+    font-size: f.token('font-size-xs');
+    font-weight: f.token('font-weight-semibold');
+    line-height: 1.25rem;
+}
+
+.ap-nav__sublist {
+    margin-block-start: 2px;
+    margin-inline-start: calc(#{f.space('3')} + 0.625rem);
+    padding-inline-start: f.space('3');
+    border-inline-start: 1px solid f.token('sidebar-border-color');
+
+    .ap-nav__link {
+        min-height: 2.25rem;
+        font-weight: f.token('font-weight-normal');
+    }
+}

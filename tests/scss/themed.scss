@@ -1,0 +1,19 @@
+// Compiles the design system with a custom theme, to make sure every token
+// can be configured from the consuming app. Run with `npm run test:scss`.
+@use '../../resources/scss/admin-panel' as ap with (
+    $primary: #0f3d5e,
+    $accent: #e76f51,
+    $extra-theme-colors: ('brand': #2a9d8f),
+    $sidebar-bg: #0f3d5e,
+    $sidebar-accent: #e76f51,
+    $font-family-heading: (Georgia, serif),
+    $spacers: ('0': 0, '1': 0.25rem, '2': 0.5rem, '3': 0.75rem, '4': 1rem, '5': 1.25rem, '6': 1.5rem, '8': 2rem, '10': 2.5rem, '12': 3rem, '16': 4rem, '20': 5rem),
+);
+
+.themed-check {
+    color: ap.token('primary-600');
+
+    @include ap.up('md') {
+        color: ap.token('brand-600');
+    }
+}
