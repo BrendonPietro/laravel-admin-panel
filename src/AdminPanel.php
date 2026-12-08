@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel;
 
+use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
 use BrendonPietro\AdminPanel\Navigation\Menu;
 use Closure;
@@ -54,5 +55,13 @@ class AdminPanel
     public function iconRegistry(): IconRegistry
     {
         return $this->icons;
+    }
+
+    /**
+     * Flashes toasts for the next page: AdminPanel::toast()->success('Saved').
+     */
+    public function toast(): ToastManager
+    {
+        return app(ToastManager::class);
     }
 }

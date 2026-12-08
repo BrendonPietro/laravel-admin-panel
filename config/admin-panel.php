@@ -38,13 +38,43 @@ return [
     |--------------------------------------------------------------------------
     |
     | Vite entry points loaded by the panel layout. The stylesheet must @use
-    | the package's resources/scss/admin-panel.scss (see the README).
+    | the package's resources/scss/admin-panel.scss and the script must
+    | import resources/js/admin-panel.js (see the README).
     |
     */
 
     'vite' => [
-        'entries' => ['resources/scss/admin.scss'],
+        'entries' => ['resources/scss/admin.scss', 'resources/js/admin.js'],
         'build_directory' => 'build',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Toasts
+    |--------------------------------------------------------------------------
+    |
+    | `durations`: milliseconds each type stays on screen (null keeps it open
+    | until closed). `limit`: how many toasts are stacked at most.
+    | `session_keys`: plain Laravel flash keys also shown as toasts, so
+    | redirect()->with('success', '…') works out of the box.
+    |
+    */
+
+    'toasts' => [
+        'durations' => [
+            'success' => 5000,
+            'info' => 5000,
+            'warning' => 8000,
+            'error' => null,
+        ],
+        'limit' => 5,
+        'session_keys' => [
+            'success' => 'success',
+            'error' => 'error',
+            'warning' => 'warning',
+            'info' => 'info',
+            'status' => 'success',
+        ],
     ],
 
     /*

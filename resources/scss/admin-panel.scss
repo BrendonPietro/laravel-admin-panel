@@ -26,6 +26,9 @@
 @use 'components/card';
 @use 'components/breadcrumbs';
 @use 'components/avatar';
+@use 'components/modal';
+@use 'components/toast';
+@use 'components/states';
 
 @use 'layout/grid';
 @use 'layout/shell';

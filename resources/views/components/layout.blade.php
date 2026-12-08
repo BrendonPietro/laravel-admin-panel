@@ -64,6 +64,9 @@
         </div>
     </div>
 
+    <x-admin-panel::toasts />
+    <x-admin-panel::confirm-dialog />
+
     @livewireScripts
     {{ $scripts ?? '' }}
 </body>

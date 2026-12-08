@@ -76,7 +76,13 @@ The package ships SCSS sources, compiled by your app's Vite. Install `sass` (`np
 );
 ```
 
-Add the file to the `input` list of `laravel-vite-plugin` in `vite.config.js`. The panel layout loads the entries listed in `admin-panel.vite.entries` (default: `resources/scss/admin.scss`).
+Create `resources/js/admin.js` too, which loads the panel's script (modals, confirmation dialog and toasts; it registers Alpine components and relies on the Alpine bundled with Livewire):
+
+```js
+import '../../vendor/brendonpietro/laravel-admin-panel/resources/js/admin-panel.js';
+```
+
+Add both files to the `input` list of `laravel-vite-plugin` in `vite.config.js`. The panel layout loads the entries listed in `admin-panel.vite.entries` (default: `resources/scss/admin.scss` and `resources/js/admin.js`).
 
 Every token is also available at runtime as a CSS custom property (`--ap-primary`, `--ap-primary-600`, `--ap-space-4`…), and the forwarded helpers can be used in your own SCSS: `ap.token('primary-600')`, `@include ap.up('md') { … }`.
 
@@ -145,6 +151,115 @@ The package bundles a subset of [Lucide](https://lucide.dev) icons in [`resource
 ```php
 AdminPanel::icons(resource_path('icons'));
 ```
+
+## Feedback components
+
+### Modal
+
+```blade
+<x-admin-panel::button x-data x-on:click="$dispatch('open-modal', { name: 'edit-order' })">Edit</x-admin-panel::button>
+
+<x-admin-panel::modal name="edit-order" title="Edit order" description="Optional subtitle" size="lg">
+    …
+
+    <x-slot:footer>
+        <x-admin-panel::button variant="outline" x-on:click="close()">Cancel</x-admin-panel::button>
+        <x-admin-panel::button wire:click="save">Save</x-admin-panel::button>
+    </x-slot:footer>
+</x-admin-panel::modal>
+```
+
+Sizes: `sm`, `md` (default) and `lg`; on small screens the modal opens as a full-width sheet at the bottom. Open or close it by name with the `open-modal` / `close-modal` window events, from JS (`AdminPanel.openModal('edit-order')`) or from Livewire (see below). It uses `role="dialog"` and `aria-modal`, traps focus, closes on Esc, the backdrop or the close button, locks page scroll and gives focus back to the element that opened it. Props: `open` (render it open) and `closeable` (set to `false` to hide the close button and ignore Esc and backdrop clicks).
+
+### Confirmation
+
+The layout includes one shared confirmation dialog. Add `data-confirm` to a form, button or link; the action only goes ahead after the user confirms. It works with plain forms and with `wire:click`:
+
+```blade
+<form method="POST" action="{{ route('orders.destroy', $order) }}" data-confirm="This order will be deleted." data-confirm-variant="danger">
+    @csrf @method('DELETE')
+    <x-admin-panel::button type="submit" variant="danger" icon="trash">Delete</x-admin-panel::button>
+</form>
+
+<x-admin-panel::button wire:click="archive" data-confirm="Archive this order?" data-confirm-title="Archive" data-confirm-button="Archive">Archive</x-admin-panel::button>
+```
+
+Attributes: `data-confirm` (message), `data-confirm-title`, `data-confirm-button`, `data-confirm-cancel` and `data-confirm-variant` (`primary` or `danger`). Texts default to the package translations. From JS, `AdminPanel.confirm({ title, message, confirmText, cancelText, variant })` returns a promise that resolves to `true` or `false`.
+
+### Toasts
+
+Toasts stack in the top corner (at the bottom on small screens), inside an `aria-live` region. Types: `success`, `info`, `warning` and `error`. They close by themselves after the time set for their type in `admin-panel.toasts.durations` (`null` keeps them until closed, the default for errors), pause while hovered or focused, and can always be closed by hand.
+
+From PHP, flashed to the session and shown on the next page:
+
+```php
+use BrendonPietro\AdminPanel\Facades\AdminPanel;
+
+AdminPanel::toast()->success(__('orders.saved'));
+AdminPanel::toast()->error(__('orders.failed'), title: __('orders.error_title'));
+AdminPanel::toast()->info('Exporting…', duration: 10000);
+
+return redirect()->route('orders.index');
+```
+
+Plain flashes such as `->with('success', '…')` or `->with('status', '…')` become toasts too; the mapping lives in `admin-panel.toasts.session_keys`.
+
+From JS:
+
+```js
+AdminPanel.toast.success('Saved.');
+AdminPanel.toast({ type: 'warning', title: 'Heads up', message: 'Stock is low.', duration: 8000 });
+```
+
+Or dispatch a `toast` window event with `{ type, message, title, duration }`.
+
+### Livewire
+
+Use the `InteractsWithFeedback` trait in your components:
+
+```php
+use BrendonPietro\AdminPanel\Livewire\Concerns\InteractsWithFeedback;
+
+class Orders extends Component
+{
+    use InteractsWithFeedback;
+
+    public function save(): void
+    {
+        // …
+        $this->toast('success', __('orders.saved'));
+        $this->closeModal('edit-order');
+    }
+
+    public function askToDelete(int $id): void
+    {
+        // Opens the confirmation dialog; delete($id) runs only if the user confirms.
+        $this->confirmAction('delete', [$id], message: __('orders.delete_confirm'), variant: 'danger');
+    }
+
+    public function delete(int $id): void { /* … */ }
+}
+```
+
+`openModal($name)` is also available.
+
+### States and buttons
+
+```blade
+<x-admin-panel::empty-state icon="package" title="No orders yet" description="New orders show up here.">
+    <x-slot:actions>
+        <x-admin-panel::button icon="plus" href="{{ route('orders.create') }}">New order</x-admin-panel::button>
+    </x-slot:actions>
+</x-admin-panel::empty-state>
+
+<x-admin-panel::spinner size="sm" />          {{-- role="status" with a "Loading…" label; add :decorative="true" to hide it --}}
+<x-admin-panel::skeleton :lines="3" />
+<x-admin-panel::skeleton shape="circle" width="3rem" height="3rem" />
+
+<x-admin-panel::button wire:click="save" icon="check">Save</x-admin-panel::button>
+```
+
+The button renders an `<a>` when given `href`. Variants: any theme color, `outline` and `ghost`; sizes `sm` and `lg`. Buttons with `wire:click` (or `type="submit"`) show a spinner and are disabled while their Livewire request runs; set `wire:target` to watch another action, or `:loading="false"` to turn it off.
 
 ## Testing
 
