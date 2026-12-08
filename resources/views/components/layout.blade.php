@@ -13,6 +13,8 @@
 
     <title>{{ $title ? $title.' · ' : '' }}{{ config('admin-panel.brand.name') }}</title>
 
+    <x-admin-panel::early-clicks />
+
     @vite(config('admin-panel.vite.entries'), config('admin-panel.vite.build_directory'))
     @livewireStyles
 
