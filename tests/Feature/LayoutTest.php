@@ -1,0 +1,126 @@
+<?php
+
+namespace BrendonPietro\AdminPanel\Tests\Feature;
+
+use BrendonPietro\AdminPanel\Facades\AdminPanel;
+use BrendonPietro\AdminPanel\Navigation\Menu;
+use BrendonPietro\AdminPanel\Navigation\MenuGroup;
+use BrendonPietro\AdminPanel\Navigation\MenuItem;
+use BrendonPietro\AdminPanel\Tests\TestCase;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
+
+class LayoutTest extends TestCase
+{
+    protected function defineRoutes($router): void
+    {
+        $router->middleware('web')->get('/admin/orders', fn () => view('test-orders'))->name('orders.index');
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->app['view']->addLocation(__DIR__.'/../fixtures/views');
+    }
+
+    public function test_dashboard_renders_the_panel_shell(): void
+    {
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee('<title>Dashboard · Acme Admin</title>', false)
+            ->assertSee('class="ap-shell"', false)
+            ->assertSee('id="ap-sidebar"', false)
+            ->assertSee('Acme Admin')
+            ->assertSee('Skip to content')
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('<h1 class="ap-page-header__title">Dashboard</h1>', false);
+    }
+
+    public function test_panel_is_translated(): void
+    {
+        $this->app->setLocale('pt_BR');
+
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee('<html lang="pt-BR">', false)
+            ->assertSee('Pular para o conteúdo')
+            ->assertSee('Abrir menu');
+    }
+
+    public function test_path_is_configurable(): void
+    {
+        $this->assertSame(url('/admin'), route('admin-panel.dashboard'));
+    }
+
+    public function test_app_menu_entries_are_rendered_and_filtered_by_permission(): void
+    {
+        Gate::define('view-orders', fn ($user = null) => true);
+        Gate::define('view-finance', fn ($user = null) => false);
+
+        AdminPanel::menu(function (Menu $menu) {
+            $menu->group('Sales', fn (MenuGroup $group) => $group->add(
+                MenuItem::make('Orders')->route('orders.index')->icon('package')->can('view-orders')->badge(4),
+            ));
+            $menu->group('Finance', fn (MenuGroup $group) => $group->add(
+                MenuItem::make('Bills')->url('/admin/bills')->can('view-finance'),
+            ));
+        });
+
+        $response = $this->get('/admin/orders')->assertOk();
+
+        $response->assertSee('Sales');
+        $response->assertSee('Orders');
+        $response->assertSee('<span class="ap-nav__badge">4</span>', false);
+        $response->assertDontSee('Finance');
+        $response->assertDontSee('Bills');
+
+        // Orders is the active item, not the dashboard.
+        $this->assertMatchesRegularExpression(
+            '/<a\s+href="[^"]*\/admin\/orders"\s+class="ap-nav__link is-active"\s+aria-current="page"/',
+            $response->getContent(),
+        );
+    }
+
+    public function test_page_header_shows_breadcrumbs_and_actions(): void
+    {
+        $response = $this->get('/admin/orders')->assertOk();
+
+        $response->assertSee('aria-label="Breadcrumbs"', false);
+        $response->assertSee('Home');
+        $response->assertSee('<span aria-current="page">Order list</span>', false);
+        $response->assertSee('New order');
+    }
+
+    public function test_signed_in_user_is_shown_in_the_topbar(): void
+    {
+        $user = new User;
+        $user->forceFill(['id' => 1, 'name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+
+        $this->actingAs($user)
+            ->get('/admin')
+            ->assertOk()
+            ->assertSee('Ada Lovelace')
+            ->assertSee('>AL</span>', false)
+            ->assertSee('Welcome, Ada Lovelace');
+    }
+
+    public function test_brand_logo_replaces_the_name(): void
+    {
+        config(['admin-panel.brand.logo' => 'images/logo.svg']);
+
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee('<img src="'.asset('images/logo.svg').'" alt="Acme Admin">', false);
+    }
+
+    public function test_breadcrumbs_component_can_skip_home(): void
+    {
+        $html = Blade::render('<x-admin-panel::breadcrumbs :items="[[\'label\' => \'Orders\', \'url\' => \'/orders\'], \'Edit\']" :home="false" />');
+
+        $this->assertStringNotContainsString('Home', $html);
+        $this->assertStringContainsString('<a href="/orders">', $html);
+        $this->assertStringContainsString('<span aria-current="page">Edit</span>', $html);
+    }
+}
