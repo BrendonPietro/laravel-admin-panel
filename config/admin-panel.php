@@ -79,6 +79,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Forms
+    |--------------------------------------------------------------------------
+    |
+    | <x-admin-panel::currency> stores amounts as integers in the minor unit
+    | (cents when `decimals` is 2) and shows `symbol` before the field.
+    | Decimal and thousands separators come from the translations.
+    |
+    */
+
+    'forms' => [
+        'currency' => [
+            'symbol' => env('ADMIN_PANEL_CURRENCY_SYMBOL', '$'),
+            'decimals' => 2,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Dashboard
     |--------------------------------------------------------------------------
     |
