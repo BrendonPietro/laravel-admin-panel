@@ -108,6 +108,75 @@ Breadcrumb items are strings or `['label' => …, 'url' => …]` arrays; the las
 
 The brand name and logo shown in the sidebar come from `admin-panel.brand`.
 
+## Authentication
+
+The panel signs users in with [Laravel Fortify](https://github.com/laravel/fortify) as the backend (password hashing and reset, rate limiting, TOTP two-factor authentication), on the panel's own screens:
+
+- sign in with e-mail and password, with "remember me" and a lock after 5 wrong attempts per minute;
+- "forgot password" e-mail with a reset link (the e-mail uses the panel's layout and translations);
+- optional two-factor authentication per user: QR code plus a confirmation code to turn it on, 8 recovery codes, and the password to turn it off or see the codes;
+- "My profile" page (user menu in the topbar): name, e-mail, password and two-factor authentication;
+- sign out from the user menu.
+
+There is no public sign-up: users are created with a command (and later from the panel itself).
+
+**1. Prepare the user model.** Use the `AdminPanelUser` trait next to `Notifiable`:
+
+```php
+use BrendonPietro\AdminPanel\Auth\AdminPanelUser;
+
+class User extends Authenticatable
+{
+    use AdminPanelUser, Notifiable;
+}
+```
+
+**2. Add the two-factor columns** to the `users` table:
+
+```bash
+php artisan vendor:publish --tag=admin-panel-migrations
+php artisan migrate
+```
+
+**3. Create the first user**, interactively or with options:
+
+```bash
+php artisan admin-panel:user
+php artisan admin-panel:user --name="Ada Lovelace" --email=ada@example.com --password="a long password"
+```
+
+Configure mail delivery as usual (`MAIL_MAILER=log` writes the e-mails to the log during development).
+
+### Protected routes
+
+Every panel route requires a signed-in user. Put your own panel pages in the `admin-panel` middleware group, which adds the login check (and the two-factor requirement, when on) to `admin-panel.middleware`:
+
+```php
+Route::middleware('admin-panel')->prefix('admin')->group(function () {
+    Route::get('orders', OrderController::class)->name('orders.index');
+});
+```
+
+Guests are sent to `admin-panel.login` and come back to the page they asked for after signing in.
+
+### Options
+
+```php
+'auth' => [
+    'guard' => env('ADMIN_PANEL_GUARD', 'web'),          // auth guard (config/auth.php)
+    'passwords' => env('ADMIN_PANEL_PASSWORDS', 'users'), // password broker (config/auth.php)
+    'home' => null,                                       // where users land after signing in; null: the panel home
+    'two_factor' => [
+        'enabled' => env('ADMIN_PANEL_TWO_FACTOR', true),             // false hides it everywhere
+        'required' => env('ADMIN_PANEL_TWO_FACTOR_REQUIRED', false), // users without it are sent to their profile
+    ],
+],
+```
+
+The URL prefix of the sign-in screens is `admin-panel.path`, like the rest of the panel. The new password rules follow `Password::defaults()`, which the app can set in a service provider.
+
+> The panel takes over Fortify in the app: it sets Fortify's guard, password broker and features, and replaces Fortify's routes with its own. Don't use Fortify for another login in the same app.
+
 ## Sidebar menu
 
 Register menu entries in a service provider. Builders run on each request, so `route()`, translations and the current user are available. Labels can be translation keys.
