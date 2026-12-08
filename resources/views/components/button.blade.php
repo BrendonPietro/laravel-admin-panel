@@ -14,7 +14,8 @@
     $wireClick = $attributes->whereStartsWith('wire:click')->first();
     $target = $attributes->get('wire:target') ?? ($wireClick ? trim(\Illuminate\Support\Str::before($wireClick, '(')) : null);
     $showsLoading = $loading && $href === null && ($wireClick !== null || $type === 'submit' || $attributes->has('wire:target'));
-    $iconOnly = $icon && $slot->isEmpty();
+    // Whitespace and comments (e.g. from @if blocks) do not count as a label.
+    $iconOnly = $icon && ! $slot->hasActualContent();
 
     $classes = [
         'ap-btn',
