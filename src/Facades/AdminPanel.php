@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static array<int, \Closure> menuBuilders()
  * @method static \BrendonPietro\AdminPanel\AdminPanel icons(string $directory)
  * @method static \BrendonPietro\AdminPanel\Icons\IconRegistry iconRegistry()
+ * @method static \BrendonPietro\AdminPanel\Feedback\ToastManager toast()
  *
  * @see \BrendonPietro\AdminPanel\AdminPanel
  */

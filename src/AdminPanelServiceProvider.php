@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel;
 
+use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
 use BrendonPietro\AdminPanel\Navigation\Menu;
 use BrendonPietro\AdminPanel\Navigation\MenuItem;
@@ -17,6 +18,7 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->app->singleton(IconRegistry::class, fn () => new IconRegistry([__DIR__.'/../resources/icons']));
         $this->app->singleton(AdminPanel::class);
         $this->app->scoped(Menu::class, fn ($app) => new Menu($app->make(AdminPanel::class)->menuBuilders()));
+        $this->app->scoped(ToastManager::class, fn ($app) => new ToastManager($app->make('session.store')));
     }
 
     public function boot(): void
