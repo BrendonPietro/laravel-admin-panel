@@ -8,14 +8,37 @@ return [
     |--------------------------------------------------------------------------
     |
     | URL prefix under which the admin panel is served (e.g. /admin) and the
-    | middleware applied to every panel route. Authentication is added to
-    | this list once the panel's login is in place.
+    | base middleware of every panel route. Panel pages also get the
+    | "admin-panel" middleware group, which adds the login check (see Auth).
     |
     */
 
     'path' => env('ADMIN_PANEL_PATH', 'admin'),
 
     'middleware' => ['web'],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Auth
+    |--------------------------------------------------------------------------
+    |
+    | The panel signs users in with Laravel Fortify, on the screens of the
+    | panel. `guard` and `passwords` name an auth guard and a password
+    | broker from config/auth.php. `home` is where users land after signing
+    | in (null: the panel home). Two-factor authentication (TOTP) can be
+    | turned off, or be `required` before any panel page is shown.
+    |
+    */
+
+    'auth' => [
+        'guard' => env('ADMIN_PANEL_GUARD', 'web'),
+        'passwords' => env('ADMIN_PANEL_PASSWORDS', 'users'),
+        'home' => null,
+        'two_factor' => [
+            'enabled' => env('ADMIN_PANEL_TWO_FACTOR', true),
+            'required' => env('ADMIN_PANEL_TWO_FACTOR_REQUIRED', false),
+        ],
+    ],
 
     /*
     |--------------------------------------------------------------------------

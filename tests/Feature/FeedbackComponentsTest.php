@@ -168,6 +168,8 @@ class FeedbackComponentsTest extends TestCase
 
     public function test_layout_includes_the_toast_stack_and_the_confirm_dialog(): void
     {
+        $this->signIn();
+
         $this->get('/admin')
             ->assertOk()
             ->assertSee('class="ap-toasts"', false)

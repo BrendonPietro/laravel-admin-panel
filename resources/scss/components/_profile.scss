@@ -1,0 +1,103 @@
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// "My profile" ------------------------------------------------------------------
+
+.ap-profile {
+    display: flex;
+    flex-direction: column;
+    gap: f.token('grid-gap');
+    max-width: 48rem;
+}
+
+.ap-profile__form {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('4');
+    max-width: 28rem;
+}
+
+// Two-factor authentication -------------------------------------------------------
+
+.ap-two-factor {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('4');
+}
+
+.ap-two-factor__setup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('5');
+}
+
+.ap-two-factor__qr {
+    flex-shrink: 0;
+    padding: f.space('3');
+    border: 1px solid f.token('border-color');
+    border-radius: f.token('radius-md');
+    background: #fff;
+    line-height: 0;
+
+    svg {
+        width: 10rem;
+        height: 10rem;
+    }
+}
+
+.ap-two-factor__key {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('2');
+    min-width: 0;
+    font-size: f.token('font-size-sm');
+}
+
+.ap-two-factor__secret {
+    font-family: f.token('font-family-mono');
+    font-size: f.token('font-size-base');
+    letter-spacing: 0.05em;
+    word-break: break-all;
+}
+
+.ap-two-factor__confirm {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('4');
+    max-width: 20rem;
+}
+
+.ap-two-factor__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: f.space('2');
+}
+
+.ap-two-factor__codes-box {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('2');
+    padding: f.space('4');
+    border-radius: f.token('radius-md');
+    background: f.token('surface-muted');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-two-factor__subtitle {
+    font-size: f.token('font-size-base');
+}
+
+.ap-two-factor__codes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: f.space('2');
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: f.token('font-family-mono');
+
+    @include m.up('sm') {
+        grid-template-columns: repeat(2, minmax(9rem, 12rem));
+    }
+}

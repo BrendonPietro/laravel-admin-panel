@@ -1,0 +1,25 @@
+@use '../functions' as f;
+
+// Inline message (sign-in screens, notices inside cards).
+.ap-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: f.space('2');
+    padding: f.space('3');
+    border: 1px solid transparent;
+    border-radius: f.token('radius-md');
+    font-size: f.token('font-size-sm');
+
+    > .ap-icon {
+        flex-shrink: 0;
+        margin-block-start: 0.125rem;
+    }
+}
+
+@each $name, $color in f.theme-colors() {
+    .ap-alert--#{$name} {
+        border-color: f.token('#{$name}-200');
+        background: f.token('#{$name}-50');
+        color: f.token('#{$name}-800');
+    }
+}

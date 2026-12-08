@@ -2,12 +2,48 @@
 
 namespace BrendonPietro\AdminPanel;
 
+use BrendonPietro\AdminPanel\Auth\RedirectIfTwoFactorAuthenticatable;
+use BrendonPietro\AdminPanel\Auth\ResetUserPassword;
+use BrendonPietro\AdminPanel\Auth\Responses\FailedTwoFactorLoginResponse;
+use BrendonPietro\AdminPanel\Auth\Responses\LockoutResponse;
+use BrendonPietro\AdminPanel\Auth\Responses\LoginResponse;
+use BrendonPietro\AdminPanel\Auth\Responses\LogoutResponse;
+use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetLinkResponse;
+use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetResponse;
+use BrendonPietro\AdminPanel\Console\CreateUserCommand;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
+use BrendonPietro\AdminPanel\Http\Middleware\Authenticate;
+use BrendonPietro\AdminPanel\Http\Middleware\EnsureTwoFactorIsEnabled;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
+use BrendonPietro\AdminPanel\Livewire\Profile\TwoFactorAuthentication;
+use BrendonPietro\AdminPanel\Livewire\Profile\UpdatePassword;
+use BrendonPietro\AdminPanel\Livewire\Profile\UpdateProfileInformation;
 use BrendonPietro\AdminPanel\Navigation\Menu;
 use BrendonPietro\AdminPanel\Navigation\MenuItem;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Fortify\Actions\AttemptToAuthenticate;
+use Laravel\Fortify\Actions\CanonicalizeUsername;
+use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
+use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
+use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse as FailedTwoFactorLoginResponseContract;
+use Laravel\Fortify\Contracts\LockoutResponse as LockoutResponseContract;
+use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
+use Laravel\Fortify\Contracts\PasswordResetResponse as PasswordResetResponseContract;
+use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
+use Laravel\Fortify\Contracts\ResetsUserPasswords;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
+use Laravel\Fortify\Features;
+use Laravel\Fortify\Fortify;
+use Livewire\Livewire;
 
 class AdminPanelServiceProvider extends ServiceProvider
 {
@@ -19,19 +55,31 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->app->singleton(AdminPanel::class);
         $this->app->scoped(Menu::class, fn ($app) => new Menu($app->make(AdminPanel::class)->menuBuilders()));
         $this->app->scoped(ToastManager::class, fn ($app) => new ToastManager($app->make('session.store')));
+
+        // Before Fortify boots, which would register its own routes.
+        Fortify::ignoreRoutes();
     }
 
     public function boot(): void
     {
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'admin-panel');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'admin-panel');
+
+        $this->configureFortify();
+        $this->registerAuthentication();
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 
         Blade::componentNamespace('BrendonPietro\\AdminPanel\\View\\Components', 'admin-panel');
 
+        Livewire::component('admin-panel.profile.information', UpdateProfileInformation::class);
+        Livewire::component('admin-panel.profile.password', UpdatePassword::class);
+        Livewire::component('admin-panel.profile.two-factor', TwoFactorAuthentication::class);
+
         $this->registerDefaultMenu();
 
         if ($this->app->runningInConsole()) {
+            $this->commands([CreateUserCommand::class]);
+
             $this->publishes([
                 __DIR__.'/../config/admin-panel.php' => config_path('admin-panel.php'),
             ], 'admin-panel-config');
@@ -43,7 +91,79 @@ class AdminPanelServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../resources/views' => resource_path('views/vendor/admin-panel'),
             ], 'admin-panel-views');
+
+            $this->publishesMigrations([
+                __DIR__.'/../database/migrations' => database_path('migrations'),
+            ], 'admin-panel-migrations');
         }
+    }
+
+    /**
+     * The panel drives Laravel Fortify: its guard, password broker and features
+     * come from admin-panel.auth, the screens are the panel's and Fortify's own
+     * routes are replaced by the panel routes (see routes/web.php).
+     */
+    protected function configureFortify(): void
+    {
+        $twoFactor = (bool) config('admin-panel.auth.two_factor.enabled');
+
+        config([
+            'fortify.guard' => config('admin-panel.auth.guard'),
+            'fortify.passwords' => config('admin-panel.auth.passwords'),
+            'fortify.username' => 'email',
+            'fortify.email' => 'email',
+            'fortify.views' => false,
+            'fortify.limiters.login' => null,
+            'fortify.features' => array_values(array_filter([
+                Features::resetPasswords(),
+                $twoFactor ? Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => false]) : null,
+            ])),
+            'fortify.pipelines.login' => array_values(array_filter([
+                EnsureLoginIsNotThrottled::class,
+                config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
+                RedirectIfTwoFactorAuthenticatable::class,
+                AttemptToAuthenticate::class,
+                PrepareAuthenticatedSession::class,
+            ])),
+        ]);
+    }
+
+    protected function registerAuthentication(): void
+    {
+        // Bound at boot, after Fortify registered its defaults.
+        $this->app->singleton(LoginResponseContract::class, LoginResponse::class);
+        $this->app->singleton(TwoFactorLoginResponse::class, LoginResponse::class);
+        $this->app->singleton(LogoutResponseContract::class, LogoutResponse::class);
+        $this->app->singleton(LockoutResponseContract::class, LockoutResponse::class);
+        $this->app->singleton(FailedTwoFactorLoginResponseContract::class, FailedTwoFactorLoginResponse::class);
+        $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, PasswordResetLinkResponse::class);
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, PasswordResetLinkResponse::class);
+        $this->app->bind(PasswordResetResponseContract::class, PasswordResetResponse::class);
+        $this->app->bind(FailedPasswordResetResponse::class, PasswordResetResponse::class);
+        $this->app->singleton(ResetsUserPasswords::class, ResetUserPassword::class);
+        $this->app->scoped(RedirectsIfTwoFactorAuthenticatable::class, RedirectIfTwoFactorAuthenticatable::class);
+
+        RateLimiter::for('admin-panel.two-factor', fn (Request $request) => Limit::perMinute(5)
+            ->by('admin-panel.two-factor|'.$request->session()->get('login.id').'|'.$request->ip())
+            ->response(fn () => redirect()->route('admin-panel.two-factor.login')->withErrors([
+                'code' => __('admin-panel::messages.auth_two_factor_throttle'),
+            ])));
+
+        RateLimiter::for('admin-panel.password-reset', fn (Request $request) => Limit::perMinute(5)
+            ->by('admin-panel.password-reset|'.$request->ip())
+            ->response(fn () => back()->withInput()->withErrors([
+                'email' => __('admin-panel::messages.auth_reset_throttled'),
+            ])));
+
+        // Panel pages and the app's own panel routes: ->middleware('admin-panel').
+        $this->app->make(Router::class)->middlewareGroup('admin-panel', [
+            ...config('admin-panel.middleware'),
+            Authenticate::class.':'.config('admin-panel.auth.guard'),
+            EnsureTwoFactorIsEnabled::class,
+        ]);
+
+        // Livewire requests made from panel pages check the login again.
+        Livewire::addPersistentMiddleware([Authenticate::class]);
     }
 
     protected function registerDefaultMenu(): void

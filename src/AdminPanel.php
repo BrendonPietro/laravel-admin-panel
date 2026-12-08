@@ -6,6 +6,10 @@ use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
 use BrendonPietro\AdminPanel\Navigation\Menu;
 use Closure;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Support\Facades\Auth;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * Entry point for apps to configure the panel at boot time.
@@ -63,5 +67,57 @@ class AdminPanel
     public function toast(): ToastManager
     {
         return app(ToastManager::class);
+    }
+
+    /**
+     * The auth guard the panel signs users in with (admin-panel.auth.guard).
+     */
+    public function guard(): StatefulGuard
+    {
+        return Auth::guard(config('admin-panel.auth.guard'));
+    }
+
+    /**
+     * The user signed in to the panel, if any.
+     */
+    public function user(): ?Authenticatable
+    {
+        return $this->guard()->user();
+    }
+
+    /**
+     * Where users land after signing in: admin-panel.auth.home or the panel home.
+     */
+    public function homeUrl(): string
+    {
+        return url(config('admin-panel.auth.home') ?? config('admin-panel.path'));
+    }
+
+    public function twoFactorEnabled(): bool
+    {
+        return (bool) config('admin-panel.auth.two_factor.enabled');
+    }
+
+    public function twoFactorRequired(): bool
+    {
+        return $this->twoFactorEnabled() && (bool) config('admin-panel.auth.two_factor.required');
+    }
+
+    /**
+     * Whether the user model supports two-factor authentication (uses the AdminPanelUser trait).
+     */
+    public function supportsTwoFactor(?Authenticatable $user): bool
+    {
+        return $user !== null && in_array(TwoFactorAuthenticatable::class, class_uses_recursive($user), true);
+    }
+
+    /**
+     * Whether the user has confirmed a two-factor authenticator.
+     */
+    public function hasTwoFactor(?Authenticatable $user): bool
+    {
+        return $this->supportsTwoFactor($user)
+            && $user->two_factor_secret !== null
+            && $user->two_factor_confirmed_at !== null;
     }
 }

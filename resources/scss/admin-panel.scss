@@ -31,11 +31,14 @@
 @use 'components/states';
 @use 'components/forms';
 @use 'components/table';
+@use 'components/alert';
+@use 'components/profile';
 
 @use 'layout/grid';
 @use 'layout/shell';
 @use 'layout/sidebar';
 @use 'layout/topbar';
 @use 'layout/page-header';
+@use 'layout/auth';
 
 @use 'utilities/utilities';
