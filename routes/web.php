@@ -1,13 +1,47 @@
 <?php
 
+use BrendonPietro\AdminPanel\Http\Controllers\Auth\AuthPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\DashboardController;
+use BrendonPietro\AdminPanel\Http\Controllers\ProfileController;
+use BrendonPietro\AdminPanel\Http\Middleware\RedirectIfAuthenticated;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
+use Laravel\Fortify\Http\Controllers\NewPasswordController;
+use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
+use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 
 Route::prefix(config('admin-panel.path'))
-    ->middleware(config('admin-panel.middleware'))
     ->name('admin-panel.')
     ->group(function () {
-        if (config('admin-panel.dashboard.enabled')) {
-            Route::get('/', DashboardController::class)->name('dashboard');
-        }
+        // Sign-in screens (guests only). The POST routes are handled by Laravel Fortify.
+        Route::middleware([...config('admin-panel.middleware'), RedirectIfAuthenticated::class])->group(function () {
+            Route::get('login', [AuthPageController::class, 'login'])->name('login');
+            Route::post('login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+
+            Route::get('forgot-password', [AuthPageController::class, 'forgotPassword'])->name('password.request');
+            Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+                ->middleware('throttle:admin-panel.password-reset')
+                ->name('password.email');
+
+            Route::get('reset-password/{token}', [AuthPageController::class, 'resetPassword'])->name('password.reset');
+            Route::post('reset-password', [NewPasswordController::class, 'store'])->name('password.update');
+
+            if (config('admin-panel.auth.two_factor.enabled')) {
+                Route::get('two-factor-challenge', [AuthPageController::class, 'twoFactorChallenge'])->name('two-factor.login');
+                Route::post('two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])
+                    ->middleware('throttle:admin-panel.two-factor')
+                    ->name('two-factor.login.store');
+            }
+        });
+
+        // Panel pages: the "admin-panel" middleware group requires a signed-in user.
+        Route::middleware('admin-panel')->group(function () {
+            Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+            Route::get('profile', ProfileController::class)->name('profile');
+
+            if (config('admin-panel.dashboard.enabled')) {
+                Route::get('/', DashboardController::class)->name('dashboard');
+            }
+        });
     });

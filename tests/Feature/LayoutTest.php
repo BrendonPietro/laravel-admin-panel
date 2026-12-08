@@ -22,6 +22,8 @@ class LayoutTest extends TestCase
     {
         parent::setUp();
 
+        $this->signIn();
+
         $this->app['view']->addLocation(__DIR__.'/../fixtures/views');
     }
 

@@ -10,6 +10,13 @@ use InvalidArgumentException;
 
 class ToastTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->signIn();
+    }
+
     protected function defineRoutes($router): void
     {
         $router->middleware('web')->post('/admin/orders', function () {

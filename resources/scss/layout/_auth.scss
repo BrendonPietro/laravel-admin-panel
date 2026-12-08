@@ -1,0 +1,97 @@
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// Sign-in screens ---------------------------------------------------------------
+
+.ap-auth__main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: f.space('6');
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: f.space('8') f.space('4');
+}
+
+.ap-auth__brand {
+    display: flex;
+    justify-content: center;
+}
+
+.ap-auth__brand-name {
+    font-family: f.token('font-family-heading');
+    font-size: f.token('font-size-2xl');
+    font-weight: f.token('font-weight-bold');
+}
+
+.ap-auth__logo {
+    max-width: 12rem;
+    max-height: 4rem;
+}
+
+.ap-auth__card {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('5');
+    width: 100%;
+    max-width: 26rem;
+    padding: f.space('6');
+    border: 1px solid f.token('border-color');
+    border-radius: f.token('radius-lg');
+    background: f.token('surface');
+    box-shadow: f.token('shadow-sm');
+
+    @include m.up('sm') {
+        padding: f.space('8');
+    }
+}
+
+.ap-auth__header {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('1');
+}
+
+.ap-auth__title {
+    font-size: f.token('font-size-xl');
+}
+
+.ap-auth__description {
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-auth__form,
+.ap-auth__stack {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('4');
+}
+
+.ap-auth__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: f.space('2');
+}
+
+.ap-auth__link {
+    color: f.token('link-color');
+    font-size: f.token('font-size-sm');
+    text-underline-offset: 2px;
+
+    &:focus-visible {
+        @include m.focus-ring;
+    }
+}
+
+.ap-auth__switch {
+    align-self: center;
+    font-size: f.token('font-size-sm');
+}
+
+.ap-auth__footer {
+    font-size: f.token('font-size-sm');
+}

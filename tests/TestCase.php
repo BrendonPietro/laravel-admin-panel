@@ -3,6 +3,11 @@
 namespace BrendonPietro\AdminPanel\Tests;
 
 use BrendonPietro\AdminPanel\AdminPanelServiceProvider;
+use BrendonPietro\AdminPanel\Tests\Auth\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Laravel\Fortify\FortifyServiceProvider;
 use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -20,6 +25,7 @@ abstract class TestCase extends Orchestra
     {
         return [
             LivewireServiceProvider::class,
+            FortifyServiceProvider::class,
             AdminPanelServiceProvider::class,
         ];
     }
@@ -28,5 +34,56 @@ abstract class TestCase extends Orchestra
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('admin-panel.brand.name', 'Acme Admin');
+        $app['config']->set('database.default', 'testing');
+        $app['config']->set('auth.providers.users.model', User::class);
+        $app['config']->set('cache.default', 'array');
+    }
+
+    /**
+     * Creates the users table, with the two-factor columns of the package migration.
+     */
+    protected function createUsersTable(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+
+        (require __DIR__.'/../database/migrations/2026_01_01_000000_add_two_factor_columns_to_users_table.php')->up();
+
+        Schema::create('password_reset_tokens', function (Blueprint $table) {
+            $table->string('email')->primary();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function createUser(array $attributes = []): User
+    {
+        return User::forceCreate([
+            'name' => 'Ada Lovelace',
+            'email' => 'ada@example.com',
+            'password' => Hash::make('correct-horse'),
+            ...$attributes,
+        ]);
+    }
+
+    /**
+     * A user signed in to the panel, without touching the database.
+     */
+    protected function signIn(?User $user = null): User
+    {
+        $user ??= new User(['name' => 'Ada Lovelace', 'email' => 'ada@example.com']);
+
+        $this->actingAs($user);
+
+        return $user;
     }
 }
