@@ -15,6 +15,7 @@ use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetResponse;
 use BrendonPietro\AdminPanel\Console\CreateUserCommand;
 use BrendonPietro\AdminPanel\Console\MakeSuperAdminCommand;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
+use BrendonPietro\AdminPanel\Http\ErrorPage;
 use BrendonPietro\AdminPanel\Http\Middleware\Authenticate;
 use BrendonPietro\AdminPanel\Http\Middleware\EnsureTwoFactorIsEnabled;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
@@ -29,6 +30,7 @@ use BrendonPietro\AdminPanel\Navigation\Menu;
 use BrendonPietro\AdminPanel\Navigation\MenuGroup;
 use BrendonPietro\AdminPanel\Navigation\MenuItem;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
@@ -54,6 +56,7 @@ use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class AdminPanelServiceProvider extends ServiceProvider
 {
@@ -80,6 +83,7 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->configureFortify();
         $this->registerAuthentication();
         $this->registerAccess();
+        $this->registerErrorPages();
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 
         Blade::componentNamespace('BrendonPietro\\AdminPanel\\View\\Components', 'admin-panel');
@@ -207,6 +211,18 @@ class AdminPanelServiceProvider extends ServiceProvider
                 $permissions->module('roles', 'admin-panel::messages.roles')->crud()->sort(1001);
             });
         }
+    }
+
+    /**
+     * 403 and 404 responses of panel URLs use the panel's own pages.
+     */
+    protected function registerErrorPages(): void
+    {
+        $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler) {
+            if (method_exists($handler, 'renderable')) {
+                $handler->renderable(fn (HttpExceptionInterface $e, Request $request) => ErrorPage::render($e, $request));
+            }
+        });
     }
 
     protected function registerDefaultMenu(): void

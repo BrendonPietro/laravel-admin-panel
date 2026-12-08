@@ -19,6 +19,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Error pages
+    |--------------------------------------------------------------------------
+    |
+    | Shows "access denied" (403) and "page not found" (404) inside the panel
+    | layout, in the panel language, for URLs under `path`. Unknown panel
+    | URLs also require a signed-in user. Set to false to keep the app's own
+    | error pages.
+    |
+    */
+
+    'error_pages' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Auth
     |--------------------------------------------------------------------------
     |

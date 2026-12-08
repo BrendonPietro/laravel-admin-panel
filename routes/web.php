@@ -56,5 +56,11 @@ Route::prefix(config('admin-panel.path'))
                     Route::get('roles/{role}/edit', 'editRole')->middleware('can:roles.update')->name('roles.edit');
                 });
             }
+
+            // Unknown panel URLs: matched after every other route (the app's too),
+            // so guests go to the login and users get the panel's 404 page.
+            if (config('admin-panel.error_pages')) {
+                Route::fallback(fn () => abort(404))->name('fallback');
+            }
         });
     });

@@ -252,4 +252,10 @@ return [
     'user_deactivated' => 'Usuário desativado.',
     'user_activate' => 'Reativar',
     'user_activated' => 'Usuário reativado.',
+    'error_code' => 'Erro :code',
+    'error_403_title' => 'Acesso negado',
+    'error_403_message' => 'Você não tem permissão para ver esta página. Se precisar desse acesso, fale com um administrador.',
+    'error_404_title' => 'Página não encontrada',
+    'error_404_message' => 'O endereço não existe ou o item foi removido.',
+    'error_back_home' => 'Voltar ao início',
 ];

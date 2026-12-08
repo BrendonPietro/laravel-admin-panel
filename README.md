@@ -161,6 +161,10 @@ Route::middleware('admin-panel')->prefix('admin')->group(function () {
 
 Guests are sent to `admin-panel.login` and come back to the page they asked for after signing in.
 
+### Error pages
+
+Under `admin-panel.path`, "access denied" (403) and "page not found" (404) are shown inside the panel layout, in the panel language, with a button back to the panel home. Unknown panel URLs also require a signed-in user, so guests go to the login screen. JSON requests and the app's other URLs keep the app's own error handling. Set `admin-panel.error_pages` to `false` to turn this off.
+
 ### Options
 
 ```php

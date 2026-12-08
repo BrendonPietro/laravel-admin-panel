@@ -252,4 +252,10 @@ return [
     'user_deactivated' => 'User deactivated.',
     'user_activate' => 'Reactivate',
     'user_activated' => 'User reactivated.',
+    'error_code' => 'Error :code',
+    'error_403_title' => 'Access denied',
+    'error_403_message' => 'You don\'t have permission to see this page. If you need access, contact an administrator.',
+    'error_404_title' => 'Page not found',
+    'error_404_message' => 'This address doesn\'t exist or the item was removed.',
+    'error_back_home' => 'Back to home',
 ];
