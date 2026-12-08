@@ -53,7 +53,7 @@ class Icon extends Component
             '/^<svg\b([^>]*)>/',
             function (array $match) use ($extra): string {
                 // The sizing comes from CSS, and the class from the component.
-                $own = preg_replace('/\s(?:width|height|class)="[^"]*"/', '', $match[1]);
+                $own = preg_replace('/\s+(?:width|height|class)="[^"]*"/', '', $match[1]);
 
                 return '<svg'.rtrim((string) $own).' '.$extra.'>';
             },
