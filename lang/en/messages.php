@@ -187,4 +187,5 @@ return [
     'two_factor_recovery_codes_regenerated' => 'New recovery codes generated. The old ones no longer work.',
     'confirm_password_title' => 'Confirm your password',
     'confirm_password_text' => 'For your security, enter your password to continue.',
+    'user_created' => 'User :email created.',
 ];

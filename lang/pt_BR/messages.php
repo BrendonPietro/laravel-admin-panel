@@ -187,4 +187,5 @@ return [
     'two_factor_recovery_codes_regenerated' => 'Novos códigos gerados. Os anteriores não funcionam mais.',
     'confirm_password_title' => 'Confirme sua senha',
     'confirm_password_text' => 'Por segurança, digite sua senha para continuar.',
+    'user_created' => 'Usuário :email criado.',
 ];
