@@ -32,32 +32,13 @@ const fill = (template, values) => Object.entries(values).reduce((text, [key, va
 
 let sequence = 0;
 
-export function registerFormComponents(Alpine) {
-    // Decimal text input backed by an integer in a minor unit (x-ref="value").
-    Alpine.data('apScaledNumber', (format, display = '') => ({
-        display,
+// Integer in a minor unit (cents, grams) ↔ decimal text, e.g. 123456 ↔ "1.234,56".
+// format: { decimals, minDecimals, decimal, thousands, negative }
+export function scaledNumber(format) {
+    const toUnits = (value) => (value === '' || value === null || value === undefined || Number.isNaN(Number(value)) ? '' : Math.round(Number(value)));
 
-        init() {
-            this.$nextTick(() => {
-                if (this.display === '' && this.$refs.value.value !== '') {
-                    this.display = this.format(this.$refs.value.value);
-                }
-            });
-        },
-
-        sync() {
-            const units = this.parse(this.display);
-            const hidden = this.$refs.value;
-
-            if (hidden.value !== String(units)) {
-                hidden.value = units;
-                hidden.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-        },
-
-        normalize() {
-            this.display = this.format(this.$refs.value.value);
-        },
+    return {
+        toUnits,
 
         parse(text) {
             text = String(text ?? '').trim();
@@ -76,12 +57,12 @@ export function registerFormComponents(Alpine) {
             return negative && units !== 0 ? -units : units;
         },
 
-        format(units) {
-            if (units === '' || units === null || units === undefined || Number.isNaN(Number(units))) {
+        format(value) {
+            const units = toUnits(value);
+
+            if (units === '') {
                 return '';
             }
-
-            units = Math.round(Number(units));
 
             const negative = units < 0;
             const absolute = Math.abs(units);
@@ -93,7 +74,91 @@ export function registerFormComponents(Alpine) {
 
             return (negative ? '-' : '') + integer + (fraction ? format.decimal + fraction : '');
         },
-    }));
+    };
+}
+
+// Values of a select as a list of strings ('' and null mean nothing selected).
+export function selectedList(value, multiple) {
+    const list = multiple ? (Array.isArray(value) ? value : value === null || value === undefined ? [] : [value]) : [value];
+
+    return list.filter((item) => item !== null && item !== undefined && item !== '').map(String);
+}
+
+// Calls callback(value) now and whenever the x-model / wire:model bound to `element`
+// changes (e.g. a Livewire property set on the server). Returns a stop function.
+export function watchModel(Alpine, element, callback) {
+    const model = element?._x_model;
+
+    if (!model) {
+        return null;
+    }
+
+    return Alpine.effect(() => {
+        const value = model.get();
+
+        // Read nested values too (arrays), so changes inside them are tracked.
+        JSON.stringify(value ?? null);
+
+        // Run the callback outside the effect, so what it reads (e.g. the text being
+        // typed) does not become a dependency: only model changes call it.
+        queueMicrotask(() => callback(value));
+    });
+}
+
+export function registerFormComponents(Alpine) {
+    const release = (effect) => effect && Alpine.release?.(effect);
+
+    // Decimal text input backed by an integer in a minor unit (x-ref="value").
+    Alpine.data('apScaledNumber', (format, display = '') => {
+        const number = scaledNumber(format);
+
+        return {
+            display,
+            modelEffect: null,
+            parse: number.parse,
+            format: number.format,
+
+            init() {
+                this.$nextTick(() => {
+                    if (this.display === '' && this.$refs.value.value !== '') {
+                        this.display = this.format(this.$refs.value.value);
+                    }
+
+                    // The bound value changed elsewhere (server, script): show it, unless it is what the user is typing.
+                    this.modelEffect = watchModel(Alpine, this.$refs.value, (value) => {
+                        if (this.parse(this.display) !== number.toUnits(value)) {
+                            this.display = this.format(value);
+                        }
+                    });
+                });
+            },
+
+            destroy() {
+                release(this.modelEffect);
+            },
+
+            sync() {
+                const units = this.parse(this.display);
+                const hidden = this.$refs.value;
+
+                if (hidden.value !== String(units)) {
+                    hidden.value = units;
+                    hidden.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            },
+
+            normalize() {
+                const hidden = this.$refs.value;
+
+                this.display = this.format(hidden.value);
+
+                // The hidden input never gets focus: forward the commit so
+                // wire:model.blur / .change and x-model.lazy sync.
+                hidden.dispatchEvent(new Event('change', { bubbles: true }));
+                hidden.dispatchEvent(new Event('blur'));
+            },
+        };
+    });
 
     // Textarea that grows with its content and/or counts characters.
     Alpine.data('apTextarea', (autosize = false) => ({
@@ -123,12 +188,24 @@ export function registerFormComponents(Alpine) {
         query: '',
         open: false,
         active: -1,
+        modelEffect: null,
 
         init() {
-            this.$nextTick(() => this.read());
+            this.$nextTick(() => {
+                this.read();
 
-            // Value changed from outside (x-model, wire:model or a script) → refresh the UI.
+                // The bound value changed elsewhere (server, script) → refresh the UI.
+                this.modelEffect = watchModel(Alpine, this.$refs.select, (value) => {
+                    this.selected = selectedList(value, this.multiple);
+                });
+            });
+
+            // Changed by a script without x-model / wire:model.
             this.$refs.select.addEventListener('change', () => this.read());
+        },
+
+        destroy() {
+            release(this.modelEffect);
         },
 
         read() {
@@ -143,6 +220,8 @@ export function registerFormComponents(Alpine) {
             });
 
             this.$refs.select.dispatchEvent(new Event('change', { bubbles: true }));
+            // The hidden select never gets focus: a pick also commits wire:model.blur.
+            this.$refs.select.dispatchEvent(new Event('blur'));
         },
 
         get filtered() {
