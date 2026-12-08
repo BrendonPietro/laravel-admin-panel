@@ -1,0 +1,97 @@
+@use '../settings' as s;
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// Toast stack: bottom of the screen on phones, top right corner from `sm` up.
+
+.ap-toasts {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: f.token('z-toast');
+    padding: f.space('3');
+    pointer-events: none;
+
+    @include m.up('sm') {
+        inset-block: calc(#{f.token('topbar-height')} + #{f.space('3')}) auto;
+        inset-inline: auto f.space('4');
+        width: 24rem;
+        padding: 0;
+    }
+}
+
+.ap-toasts__list {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('2');
+}
+
+.ap-toast {
+    --ap-toast-accent: var(--ap-info);
+    --ap-toast-icon: var(--ap-info-600);
+
+    display: flex;
+    align-items: flex-start;
+    gap: f.space('3');
+    padding: f.space('3') f.space('3') f.space('3') f.space('4');
+    border: 1px solid f.token('border-color');
+    border-inline-start: 4px solid var(--ap-toast-accent);
+    border-radius: f.token('radius-md');
+    background: f.token('surface');
+    box-shadow: f.token('shadow-lg');
+    pointer-events: auto;
+
+    @include m.transition(transform, opacity);
+}
+
+.ap-toast--entering {
+    opacity: 0;
+    transform: translateY(0.5rem);
+
+    @include m.up('sm') {
+        transform: translateX(1rem);
+    }
+}
+
+.ap-toast--success {
+    --ap-toast-accent: var(--ap-success);
+    --ap-toast-icon: var(--ap-success-600);
+}
+
+.ap-toast--error {
+    --ap-toast-accent: var(--ap-danger);
+    --ap-toast-icon: var(--ap-danger-600);
+}
+
+.ap-toast--warning {
+    --ap-toast-accent: var(--ap-warning);
+    --ap-toast-icon: var(--ap-warning-700);
+}
+
+.ap-toast__icon {
+    display: inline-flex;
+    padding-block-start: 0.125rem;
+    color: var(--ap-toast-icon);
+}
+
+.ap-toast__content {
+    flex: 1;
+    min-width: 0;
+    padding-block: 0.125rem;
+    font-size: f.token('font-size-sm');
+    overflow-wrap: anywhere;
+}
+
+.ap-toast__title {
+    font-weight: f.token('font-weight-semibold');
+}
+
+.ap-toast__title + .ap-toast__message {
+    margin-block-start: f.space('1');
+    color: f.token('text-muted');
+}
+
+.ap-toast__close {
+    margin: calc(#{f.space('1')} * -1) calc(#{f.space('1')} * -1) 0 0;
+    color: f.token('text-muted');
+}
