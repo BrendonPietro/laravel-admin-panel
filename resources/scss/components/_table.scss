@@ -1,0 +1,539 @@
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// Plain table -----------------------------------------------------------------
+// `.ap-table` also works on its own for simple server-rendered lists.
+
+.ap-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: f.token('font-size-sm');
+    font-variant-numeric: tabular-nums;
+
+    th,
+    td {
+        padding: f.space('3') f.space('4');
+        border-block-end: 1px solid f.token('border-color');
+        text-align: start;
+        vertical-align: middle;
+    }
+
+    th {
+        background: f.token('surface-muted');
+        color: f.token('text-muted');
+        font-size: f.token('font-size-xs');
+        font-weight: f.token('font-weight-semibold');
+        white-space: nowrap;
+    }
+
+    tbody tr {
+        @include m.transition(background-color);
+
+        &:hover {
+            background: f.token('surface-muted');
+        }
+
+        &.is-selected {
+            background: f.token('primary-50');
+        }
+
+        &:last-child td {
+            border-block-end: 0;
+        }
+    }
+}
+
+.ap-table__cell--end {
+    text-align: end !important;
+    // Money, weights and numbers stay on one line.
+    white-space: nowrap;
+}
+
+.ap-table__cell--center {
+    text-align: center !important;
+}
+
+.ap-table__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: f.space('1');
+    margin: calc(#{f.space('1')} * -1) calc(#{f.space('2')} * -1);
+    padding: f.space('1') f.space('2');
+    border: 0;
+    border-radius: f.token('radius-sm');
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+        color: f.token('text-color');
+    }
+
+    &:focus-visible {
+        @include m.focus-ring;
+    }
+
+    .ap-table__cell--end & {
+        flex-direction: row-reverse;
+    }
+}
+
+.ap-table__sort-icon {
+    opacity: 0.55;
+
+    [aria-sort='ascending'] &,
+    [aria-sort='descending'] & {
+        color: f.token('primary');
+        opacity: 1;
+    }
+}
+
+.ap-table__select {
+    width: 2.75rem;
+    padding-inline-end: 0 !important;
+}
+
+.ap-table__actions {
+    width: 1%;
+    text-align: end !important;
+    white-space: nowrap;
+}
+
+.ap-table__actions-group {
+    display: inline-flex;
+    gap: f.space('1');
+
+    // Danger actions stay light in each row; the confirmation dialog carries the weight.
+    .ap-btn--danger {
+        background: transparent;
+        color: f.token('danger-700');
+
+        &:hover {
+            background: f.token('danger-50');
+        }
+    }
+}
+
+.ap-table__empty-value {
+    color: f.token('text-muted');
+}
+
+.ap-table__bool {
+    display: inline-flex;
+}
+
+.ap-table__bool--yes {
+    color: f.token('success-700');
+}
+
+.ap-table__bool--no {
+    color: f.token('text-muted');
+}
+
+// Small screens: each row becomes a card of label / value pairs.
+.ap-table--stack {
+    @include m.down('md') {
+        thead {
+            @include m.visually-hidden;
+        }
+
+        tbody,
+        tr,
+        td {
+            display: block;
+        }
+
+        tbody tr {
+            position: relative;
+            padding: f.space('3') f.space('4');
+            border-block-end: 1px solid f.token('border-color');
+
+            &:last-child {
+                border-block-end: 0;
+            }
+        }
+
+        td {
+            display: flex;
+            justify-content: space-between;
+            gap: f.space('4');
+            padding: f.space('1') 0;
+            border: 0;
+            text-align: end !important;
+
+            &[data-label]::before {
+                content: attr(data-label);
+                flex-shrink: 0;
+                color: f.token('text-muted');
+                font-size: f.token('font-size-xs');
+                font-weight: f.token('font-weight-medium');
+                text-align: start;
+            }
+        }
+
+        // Selection checkbox sits in the card's top corner.
+        .ap-table__select {
+            position: absolute;
+            inset-block-start: f.space('3');
+            inset-inline-end: f.space('4');
+            width: auto;
+            padding: 0;
+        }
+
+        tr:has(.ap-table__select) td[data-label]:first-of-type,
+        tr:has(.ap-table__select) td.ap-table__select + td {
+            padding-inline-end: f.space('8');
+        }
+
+        .ap-table__actions {
+            width: auto;
+            justify-content: flex-end;
+            margin-block-start: f.space('2');
+            padding-block-start: f.space('2');
+            border-block-start: 1px dashed f.token('border-color');
+        }
+    }
+}
+
+// Badge -----------------------------------------------------------------------
+
+.ap-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem f.space('2');
+    border-radius: f.token('radius-full');
+    font-size: f.token('font-size-xs');
+    font-weight: f.token('font-weight-medium');
+    line-height: 1.25rem;
+    white-space: nowrap;
+}
+
+@each $name, $color in f.theme-colors() {
+    .ap-badge--#{$name} {
+        background: f.token('#{$name}-100');
+        color: f.token('#{$name}-800');
+    }
+}
+
+// Checkbox --------------------------------------------------------------------
+
+.ap-check {
+    display: flex;
+    align-items: center;
+    gap: f.space('2');
+    font-size: f.token('font-size-sm');
+    cursor: pointer;
+}
+
+.ap-check__input {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: f.token('primary');
+    cursor: pointer;
+
+    &:focus-visible {
+        @include m.focus-ring;
+    }
+
+    &:disabled {
+        cursor: not-allowed;
+    }
+}
+
+// Text button (inline links that run actions) -----------------------------------
+
+.ap-link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: f.token('link-color');
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+
+    &:focus-visible {
+        @include m.focus-ring;
+    }
+}
+
+// Popover ---------------------------------------------------------------------
+
+.ap-popover {
+    position: relative;
+}
+
+.ap-popover__panel {
+    position: absolute;
+    z-index: f.token('z-dropdown');
+    inset-block-start: calc(100% + #{f.space('1')});
+    inset-inline-end: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: f.space('2');
+    min-width: 14rem;
+    max-height: 20rem;
+    overflow-y: auto;
+    padding: f.space('3');
+    border: 1px solid f.token('border-color');
+    border-radius: f.token('radius-md');
+    background: f.token('surface');
+    box-shadow: f.token('shadow-lg');
+}
+
+// Data table card ---------------------------------------------------------------
+
+.ap-table-card {
+    min-width: 0;
+    border: 1px solid f.token('border-color');
+    border-radius: f.token('radius-lg');
+    background: f.token('surface');
+    box-shadow: f.token('shadow-sm');
+}
+
+.ap-table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('2') f.space('3');
+    padding: f.space('3') f.space('4');
+}
+
+.ap-table-toolbar__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: f.space('2');
+    margin-inline-start: auto;
+}
+
+.ap-table-search {
+    position: relative;
+    flex: 1 1 16rem;
+    max-width: 28rem;
+}
+
+.ap-table-search__icon {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: f.space('3');
+    color: f.token('text-muted');
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.ap-table-search__input {
+    padding-inline-start: f.space('10');
+}
+
+.ap-table-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 f.space('1');
+    border-radius: f.token('radius-full');
+    background: f.token('primary');
+    color: f.token('primary-contrast');
+    font-size: f.token('font-size-xs');
+    font-weight: f.token('font-weight-semibold');
+}
+
+.ap-table-columns {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('2');
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.ap-table-filters {
+    padding: f.space('3') f.space('4') f.space('4');
+    border-block-start: 1px solid f.token('border-color');
+    background: f.token('surface-muted');
+}
+
+.ap-table-date-range {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('1');
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.ap-table-date-range__inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: f.space('2');
+}
+
+.ap-table-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('2');
+    padding: 0 f.space('4') f.space('3');
+}
+
+.ap-table-chips__label {
+    color: f.token('text-muted');
+}
+
+.ap-table-bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: f.space('2') f.space('4');
+    padding: f.space('2') f.space('4');
+    border-block: 1px solid f.token('primary-200');
+    background: f.token('primary-50');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-table-bulk__info,
+.ap-table-bulk__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('2') f.space('3');
+}
+
+.ap-table-mobile-sort {
+    display: none;
+
+    @include m.down('md') {
+        display: flex;
+        align-items: center;
+        gap: f.space('2');
+        padding: 0 f.space('4') f.space('3');
+
+        .ap-label {
+            flex-shrink: 0;
+        }
+    }
+}
+
+.ap-table-wrap {
+    position: relative;
+    overflow-x: auto;
+    border-block-start: 1px solid f.token('border-color');
+    @include m.transition(opacity);
+
+    .ap-empty-state {
+        padding-block: f.space('10');
+    }
+}
+
+.ap-table-wrap--loading {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+// Footer and pagination ---------------------------------------------------------
+
+.ap-table-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('2') f.space('4');
+    padding: f.space('3') f.space('4');
+    border-block-start: 1px solid f.token('border-color');
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-table-footer__summary {
+    margin: 0;
+}
+
+.ap-table-footer__per-page {
+    display: flex;
+    align-items: center;
+    gap: f.space('2');
+}
+
+.ap-select--sm {
+    width: auto;
+    min-height: 2rem;
+    padding-block: f.space('1');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-pagination {
+    display: flex;
+    align-items: center;
+    gap: f.space('1');
+    margin-inline-start: auto;
+}
+
+.ap-pagination__pages {
+    display: flex;
+    gap: f.space('1');
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include m.down('md') {
+        display: none;
+    }
+}
+
+.ap-pagination__compact {
+    padding-inline: f.space('2');
+    white-space: nowrap;
+
+    @include m.up('md') {
+        display: none;
+    }
+}
+
+.ap-pagination__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0 f.space('2');
+    border: 1px solid transparent;
+    border-radius: f.token('radius-md');
+    background: none;
+    color: f.token('text-color');
+    font: inherit;
+    cursor: pointer;
+    @include m.transition(background-color, border-color);
+
+    &:hover:not(:disabled, .is-current) {
+        background: f.token('surface-muted');
+    }
+
+    &:focus-visible {
+        @include m.focus-ring;
+    }
+
+    &:disabled {
+        color: f.token('text-muted');
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    &.is-current {
+        border-color: f.token('primary');
+        background: f.token('primary-50');
+        color: f.token('primary-700');
+        font-weight: f.token('font-weight-semibold');
+        cursor: default;
+    }
+}
+
+.ap-pagination__gap {
+    display: inline-flex;
+    align-items: center;
+    height: 2.25rem;
+    padding: 0 f.space('1');
+}
