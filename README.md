@@ -261,6 +261,107 @@ class Orders extends Component
 
 The button renders an `<a>` when given `href`. Variants: any theme color, `outline` and `ghost`; sizes `sm` and `lg`. Buttons with `wire:click` (or `type="submit"`) show a spinner and are disabled while their Livewire request runs; set `wire:target` to watch another action, or `:loading="false"` to turn it off.
 
+## Forms
+
+Every field takes `name`, `label`, `hint`, `required` and `value`, and renders the label, the hint and the validation error for its name (`items[0][qty]` reads the `items.0.qty` error). After a failed validation the old input wins over `value`. The `class` attribute goes to the field wrapper, so fields can sit in the grid; every other attribute (`wire:model`, `placeholder`, `autocomplete`, `x-on:…`) goes to the control.
+
+```blade
+<form method="POST" action="{{ route('products.store') }}" enctype="multipart/form-data">
+    @csrf
+    <div class="ap-grid">
+        <x-admin-panel::input class="ap-col-md-6" name="name" label="Name" required />
+        <x-admin-panel::input class="ap-col-md-6" name="email" type="email" label="E-mail" />
+        <x-admin-panel::input class="ap-col-md-4" name="phone" label="Phone" mask="phone" />
+        <x-admin-panel::input class="ap-col-md-4" name="delivery_date" type="date" label="Delivery" :value="$order->delivery_date" />
+        <x-admin-panel::input class="ap-col-md-4" name="stock" type="number" label="Stock" min="0" suffix="units" />
+        <x-admin-panel::textarea class="ap-col-12" name="notes" label="Notes" maxlength="500" counter autosize />
+        <x-admin-panel::toggle class="ap-col-12" name="active" label="Active" hint="Shown on the site" :checked="$product->active" />
+    </div>
+</form>
+```
+
+- **Input**: any native type (`text`, `email`, `number`, `date`, `time`, `datetime-local`…; date values may be `DateTimeInterface`), with optional `prefix` / `suffix`. Passwords never echo a value.
+- **Masks**: `mask="phone"`, `cpf`, `cnpj`, `cpf-cnpj` and `cep` are built in (Brazilian formats); any other value is an [Alpine mask](https://alpinejs.dev/plugins/mask) pattern (`9` digit, `a` letter, `*` anything). Register your own from JS: `AdminPanel.masks.plate = 'aaa-9*99'` or a function `(input) => pattern`. Values are submitted as shown (with the mask).
+- **Textarea**: `autosize` grows with the content; `counter` shows `count/maxlength`.
+- **Toggle**: a `role="switch"` checkbox that also sends `unchecked-value` (default `0`) when off.
+
+### Select
+
+```blade
+{{-- Native select --}}
+<x-admin-panel::select name="status" label="Status" :options="['draft' => 'Draft', 'paid' => 'Paid']" />
+
+{{-- Typeahead --}}
+<x-admin-panel::select name="category_id" label="Category" searchable :options="$categories->pluck('name', 'id')" />
+
+{{-- Multiple, with chips --}}
+<x-admin-panel::select name="tags" label="Tags" multiple :options="$tags" :value="$product->tags->pluck('id')" />
+```
+
+`options` accepts a `value => label` map, a list of `['value' => …, 'label' => …, 'disabled' => bool]`, or a collection of either. `placeholder` sets the empty option text (`false` removes it). The searchable and multiple variants are an accessible combobox (keyboard: arrows, Home/End, Enter, Esc, Backspace removes the last chip) over a hidden native select, which is what the form submits (`tags[]`) and what `wire:model` binds to.
+
+### Money and weight
+
+```blade
+<x-admin-panel::currency name="price" label="Price" :value="$product->price" />      {{-- 1234.56 shown, 123456 submitted --}}
+<x-admin-panel::weight name="weight" label="Weight" :value="$order->weight" />        {{-- 1.5 kg shown, 1500 submitted --}}
+<x-admin-panel::weight name="filling" label="Filling" unit="g" :value="350" />
+```
+
+Both store integers in the minor unit (cents, grams), so values never go through floats. The user types with the locale's decimal separator (from the translations); the formatted text is restored on blur. The currency symbol and decimals come from `admin-panel.forms.currency` (`ADMIN_PANEL_CURRENCY_SYMBOL`); pass `symbol` or `decimals` to override per field, and `negative` to allow negative amounts. `wire:model` binds the integer.
+
+### Image upload
+
+```blade
+<x-admin-panel::image-upload
+    name="photos"
+    label="Photos"
+    :existing="$product->photos->map(fn ($photo) => ['id' => $photo->id, 'url' => $photo->url])"
+    :max="8"
+/>
+```
+
+Shows previews of saved and new images; the user adds files (button or drag and drop), removes them and sets the order by dragging or with the arrow buttons (the first one is marked as the cover). Use it in a regular `multipart/form-data` form (`:multiple="false"` for a single image). Validate the files as usual (`'photos.*' => ['image', 'max:4096']`) and read the result in the chosen order:
+
+```php
+use BrendonPietro\AdminPanel\Forms\UploadedImages;
+use Illuminate\Http\UploadedFile;
+
+$images = UploadedImages::fromRequest($request, 'photos');
+
+foreach ($images->items() as $position => $item) {
+    $item instanceof UploadedFile
+        ? $product->photos()->create(['path' => $item->store('photos'), 'position' => $position])
+        : $product->photos()->whereKey($item)->update(['position' => $position]);
+}
+
+$product->photos()->whereKey($images->removed())->delete();
+```
+
+`kept()` and `newFiles()` give each kind on its own. After a failed validation, removals and the order of saved images are kept; new files must be chosen again (browsers do not allow re-filling file inputs).
+
+### Repeater
+
+```blade
+<x-admin-panel::repeater
+    name="items"
+    label="Items"
+    :items="$order->items->map->only(['product_id', 'quantity', 'price'])"
+    :blank="['product_id' => '', 'quantity' => 1, 'price' => null]"
+    :min="1"
+    :max="20"
+    item-label="Item :number"
+>
+    <div class="ap-grid">
+        <x-admin-panel::select class="ap-col-md-6" row="product_id" label="Product" searchable :options="$products" />
+        <x-admin-panel::input class="ap-col-md-2" row="quantity" type="number" label="Qty" min="1" />
+        <x-admin-panel::currency class="ap-col-md-4" row="price" label="Price" />
+    </div>
+</x-admin-panel::repeater>
+```
+
+Inside a repeater, fields take `row="column"` instead of `name`: they are submitted as `items[0][quantity]`, `items[1][quantity]`… and show the errors of `items.N.quantity` on the right row. Rows can be added, removed (down to `min`) and reordered by dragging the handle or with the arrow buttons; changes are announced to screen readers. `input`, `textarea`, `toggle`, `select`, `currency` and `weight` work in rows. The repeater is meant for regular forms; in Livewire components, loop over the array with `wire:model="items.{{ $index }}.quantity"` instead.
+
 ## Testing
 
 ```bash
