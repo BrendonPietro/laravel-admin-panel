@@ -7,6 +7,7 @@ use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Models\Role;
 use BrendonPietro\AdminPanel\Tables\Action;
 use BrendonPietro\AdminPanel\Tables\Column;
+use BrendonPietro\AdminPanel\Tables\Filters\BooleanFilter;
 use BrendonPietro\AdminPanel\Tables\Filters\SelectFilter;
 use BrendonPietro\AdminPanel\Tables\TableComponent;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,6 +30,13 @@ class UsersTable extends TableComponent
             Column::make('email', __('admin-panel::messages.auth_email'))->searchable()->sortable(),
             Column::make('roles', __('admin-panel::messages.roles'))
                 ->value(fn (Model $user) => $user->roles->pluck('name')->sort()->implode(', ')),
+            Column::make('active', __('admin-panel::messages.user_status'))
+                ->value(fn (Model $user) => AdminPanel::isActive($user))
+                ->badge(['1' => 'success', '0' => 'secondary'], [
+                    '1' => __('admin-panel::messages.user_status_active'),
+                    '0' => __('admin-panel::messages.user_status_inactive'),
+                ])
+                ->sortable(),
             Column::make('two_factor', __('admin-panel::messages.two_factor_short'))
                 ->value(fn (Model $user) => AdminPanel::hasTwoFactor($user))
                 ->boolean()
@@ -43,6 +51,8 @@ class UsersTable extends TableComponent
             SelectFilter::make('role', __('admin-panel::messages.role'))
                 ->options(Role::query()->orderBy('name')->pluck('name', 'id')->all())
                 ->query(fn (Builder $query, mixed $role) => $query->whereHas('roles', fn (Builder $roles) => $roles->whereKey($role))),
+            BooleanFilter::make('active', __('admin-panel::messages.user_status'))
+                ->labels(__('admin-panel::messages.user_status_active_plural'), __('admin-panel::messages.user_status_inactive_plural')),
         ];
     }
 
@@ -53,6 +63,20 @@ class UsersTable extends TableComponent
                 ->icon('pencil')
                 ->url(fn (Model $user) => route('admin-panel.users.edit', $user->getKey()))
                 ->visible(fn (Model $user) => Gate::allows('users.update') && UserForm::canManage($user)),
+            // Deactivating is the usual way out: the user and their history stay.
+            Action::make('deactivate', __('admin-panel::messages.user_deactivate'))
+                ->icon('user-x')
+                ->confirm(
+                    __('admin-panel::messages.user_deactivate_confirm'),
+                    __('admin-panel::messages.user_deactivate_title'),
+                    __('admin-panel::messages.user_deactivate'),
+                )
+                ->visible(fn (Model $user) => AdminPanel::isActive($user) && $this->canChangeStatus($user))
+                ->handle(fn (Model $user) => $this->setActive($user, false)),
+            Action::make('activate', __('admin-panel::messages.user_activate'))
+                ->icon('user-check')
+                ->visible(fn (Model $user) => ! AdminPanel::isActive($user) && $this->canChangeStatus($user))
+                ->handle(fn (Model $user) => $this->setActive($user, true)),
             Action::make('delete', __('admin-panel::messages.delete'))
                 ->icon('trash')
                 ->danger()
@@ -70,6 +94,24 @@ class UsersTable extends TableComponent
                 ->url(fn () => route('admin-panel.users.create'))
                 ->visible(fn () => Gate::allows('users.create')),
         ];
+    }
+
+    protected function canChangeStatus(Model $user): bool
+    {
+        return Gate::allows('users.update') && UserForm::canManage($user) && ! $user->is(AdminPanel::user());
+    }
+
+    protected function setActive(Model $user, bool $active): void
+    {
+        if (! $active && ($error = UserForm::deactivationError($user)) !== null) {
+            $this->toast('error', $error);
+
+            return;
+        }
+
+        $user->forceFill(['active' => $active])->save();
+
+        $this->toast('success', __($active ? 'admin-panel::messages.user_activated' : 'admin-panel::messages.user_deactivated'));
     }
 
     protected function deleteUser(Model $user): void

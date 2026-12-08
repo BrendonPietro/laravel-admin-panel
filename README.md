@@ -131,12 +131,14 @@ class User extends Authenticatable
 }
 ```
 
-**2. Add the two-factor columns** to the `users` table (the same tag publishes the roles and permissions tables):
+**2. Add the two-factor and `active` columns** to the `users` table (the same tag publishes the roles and permissions tables):
 
 ```bash
 php artisan vendor:publish --tag=admin-panel-migrations
 php artisan migrate
 ```
+
+After updating the package, publishing again copies every migration with new dates, including the ones you already ran: keep only the new ones.
 
 **3. Create the first user**, interactively or with options (`--super-admin` gives the super admin role, see below):
 
@@ -194,7 +196,11 @@ php artisan vendor:publish --tag=admin-panel-migrations
 php artisan migrate
 ```
 
-The `AdminPanelUser` trait (see Authentication) adds `roles()`, `syncRoles()`, `hasRole()`, `hasPermission()` and `isSuperAdmin()` to the user model.
+The `AdminPanelUser` trait (see Authentication) adds `roles()`, `syncRoles()`, `hasRole()`, `hasPermission()`, `isSuperAdmin()` and `isActive()` to the user model.
+
+### Active and inactive users
+
+Deactivate users instead of deleting them, to keep their history and the records linked to them. Inactive users can't sign in (the login screen says the account is deactivated), and users deactivated while signed in are signed out on their next request. The Users screen shows the status, filters by it and has deactivate and reactivate actions; the user form has an "Active user" switch. The status is the `active` column of the `users` table.
 
 ### Declaring permissions
 
@@ -232,7 +238,7 @@ php artisan admin-panel:user --super-admin
 php artisan admin-panel:super-admin ada@example.com
 ```
 
-To keep the panel manageable, only super admins can give or edit super admin roles and edit super admins, users can't delete themselves, and the last super admin can't lose the role.
+To keep the panel manageable, only super admins can give or edit super admin roles and edit super admins, users can't deactivate or delete themselves, and the last active super admin can't lose the role or be deactivated.
 
 Set `admin-panel.access.enabled` to `false` to leave out the Users and Roles screens (roles and permissions keep working).
 

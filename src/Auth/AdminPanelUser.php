@@ -10,12 +10,26 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * Use on the app's user model (next to Notifiable) to sign in to the panel:
- * roles and permissions, two-factor authentication and the panel's
- * password reset e-mail.
+ * roles and permissions, active or inactive status, two-factor
+ * authentication and the panel's password reset e-mail.
  */
 trait AdminPanelUser
 {
     use TwoFactorAuthenticatable;
+
+    public function initializeAdminPanelUser(): void
+    {
+        $this->mergeCasts(['active' => 'boolean']);
+    }
+
+    /**
+     * Whether the user may sign in. Inactive users keep their data, and the
+     * records linked to them, but can't use the panel.
+     */
+    public function isActive(): bool
+    {
+        return (bool) ($this->getAttribute('active') ?? true);
+    }
 
     /**
      * @return BelongsToMany<Role, $this>

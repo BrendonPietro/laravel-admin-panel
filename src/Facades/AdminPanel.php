@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static bool twoFactorRequired()
  * @method static bool supportsTwoFactor(\Illuminate\Contracts\Auth\Authenticatable|null $user)
  * @method static bool hasTwoFactor(\Illuminate\Contracts\Auth\Authenticatable|null $user)
+ * @method static bool isActive(\Illuminate\Contracts\Auth\Authenticatable|null $user)
  *
  * @see \BrendonPietro\AdminPanel\AdminPanel
  */

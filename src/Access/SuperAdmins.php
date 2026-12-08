@@ -13,22 +13,28 @@ use Illuminate\Support\Facades\DB;
 class SuperAdmins
 {
     /**
-     * Keys of the users with a super admin role, optionally ignoring one role.
+     * Keys of the active users with a super admin role, optionally ignoring one role.
      *
      * @return Collection<int, int|string>
      */
     public static function userKeys(?int $exceptRole = null): Collection
     {
+        $model = Role::userModel();
+        $user = new $model;
+        $users = $user->getTable();
+
         return DB::table('role_user')
             ->join('roles', 'roles.id', '=', 'role_user.role_id')
+            ->join($users, $users.'.'.$user->getKeyName(), '=', 'role_user.user_id')
             ->where('roles.is_super_admin', true)
+            ->where($users.'.active', true)
             ->when($exceptRole !== null, fn ($query) => $query->where('roles.id', '!=', $exceptRole))
             ->distinct()
             ->pluck('role_user.user_id');
     }
 
     /**
-     * Whether the user is the only super admin left.
+     * Whether the user is the only active super admin left.
      */
     public static function isLast(int|string $userKey): bool
     {

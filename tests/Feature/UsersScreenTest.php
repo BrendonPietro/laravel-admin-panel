@@ -172,4 +172,133 @@ class UsersScreenTest extends TestCase
             ->assertSee('ada@example.com')
             ->assertDontSee('grace@example.com');
     }
+
+    public function test_users_are_deactivated_and_reactivated(): void
+    {
+        $this->app->setLocale('pt_BR');
+        $this->actingAs($this->admin);
+        $other = $this->createUser(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
+
+        Livewire::test(UsersTable::class)
+            ->call('runAction', 'deactivate', (string) $other->id)
+            ->assertDispatched('toast', type: 'success', message: 'Usuário desativado.')
+            ->assertSee('Inativo');
+
+        $this->assertFalse($other->fresh()->isActive());
+
+        Livewire::test(UsersTable::class)
+            ->call('runAction', 'activate', (string) $other->id)
+            ->assertDispatched('toast', type: 'success', message: 'Usuário reativado.');
+
+        $this->assertTrue($other->fresh()->isActive());
+    }
+
+    public function test_users_cannot_deactivate_themselves(): void
+    {
+        $this->actingAs($this->admin);
+
+        Livewire::test(UsersTable::class)
+            ->call('runAction', 'deactivate', (string) $this->admin->id)
+            ->assertForbidden();
+
+        $this->assertTrue($this->admin->fresh()->isActive());
+        $this->assertSame('You can\'t deactivate your own account.', UserForm::deactivationError($this->admin));
+    }
+
+    public function test_status_changes_need_the_update_permission(): void
+    {
+        $this->actingAs($this->manager(['users.view']));
+        $other = $this->createUser(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
+
+        Livewire::test(UsersTable::class)
+            ->call('runAction', 'deactivate', (string) $other->id)
+            ->assertForbidden();
+
+        $this->assertTrue($other->fresh()->isActive());
+    }
+
+    public function test_the_last_active_super_admin_stays_active(): void
+    {
+        $this->actingAs($this->manager());
+
+        $this->assertSame(
+            'This is the only active super admin. Give the role to someone else first.',
+            UserForm::deactivationError($this->admin),
+        );
+
+        // An inactive super admin doesn't count.
+        $other = $this->createUser(['name' => 'Alan Turing', 'email' => 'alan@example.com', 'active' => false]);
+        $other->syncRoles([$this->superAdmin]);
+
+        $this->assertNotNull(UserForm::deactivationError($this->admin));
+
+        $other->forceFill(['active' => true])->save();
+
+        $this->assertNull(UserForm::deactivationError($this->admin));
+    }
+
+    public function test_the_user_form_changes_the_status(): void
+    {
+        $this->actingAs($this->admin);
+        $other = $this->createUser(['name' => 'Alan Turing', 'email' => 'alan@example.com']);
+
+        Livewire::test(UserForm::class, ['userKey' => $other->id])
+            ->assertSet('active', true)
+            ->assertSee('Active user')
+            ->set('active', false)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('admin-panel.users.index'));
+
+        $this->assertFalse($other->fresh()->isActive());
+
+        // Users don't see the switch on their own account, and can't turn themselves off.
+        Livewire::test(UserForm::class, ['userKey' => $this->admin->id])
+            ->assertDontSee('Active user')
+            ->set('active', false)
+            ->call('save')
+            ->assertHasErrors(['active']);
+
+        $this->assertTrue($this->admin->fresh()->isActive());
+    }
+
+    public function test_new_users_are_active(): void
+    {
+        $this->actingAs($this->admin);
+
+        Livewire::test(UserForm::class)
+            ->assertDontSee('Active user')
+            ->set('name', 'Alan Turing')
+            ->set('email', 'alan@example.com')
+            ->set('password', 'secret-password-1')
+            ->set('password_confirmation', 'secret-password-1')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertTrue(User::query()->where('email', 'alan@example.com')->sole()->isActive());
+    }
+
+    public function test_users_are_filtered_by_status(): void
+    {
+        $this->actingAs($this->admin);
+        $this->createUser(['name' => 'Alan Turing', 'email' => 'alan@example.com', 'active' => false]);
+
+        Livewire::test(UsersTable::class)
+            ->set('filters.active', '0')
+            ->assertSee('alan@example.com')
+            ->assertDontSee('ada@example.com')
+            ->set('filters.active', '1')
+            ->assertSee('ada@example.com')
+            ->assertDontSee('alan@example.com');
+    }
+
+    public function test_the_roles_group_has_a_single_heading(): void
+    {
+        $this->app->setLocale('pt_BR');
+        $this->actingAs($this->admin);
+
+        Livewire::test(UserForm::class)
+            ->assertSeeHtml('role="group" aria-label="Perfis"')
+            ->assertDontSeeHtml('<legend');
+    }
 }

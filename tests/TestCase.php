@@ -41,7 +41,7 @@ abstract class TestCase extends Orchestra
     }
 
     /**
-     * Creates the users table (with the two-factor columns) and the roles and permissions tables of the package migrations.
+     * Creates the users table (with the two-factor and active columns) and the roles and permissions tables of the package migrations.
      */
     protected function createUsersTable(): void
     {
@@ -57,6 +57,8 @@ abstract class TestCase extends Orchestra
         (require __DIR__.'/../database/migrations/2026_01_01_000000_add_two_factor_columns_to_users_table.php')->up();
 
         (require __DIR__.'/../database/migrations/2026_01_01_000100_create_access_tables.php')->up();
+
+        (require __DIR__.'/../database/migrations/2026_01_01_000200_add_active_column_to_users_table.php')->up();
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();

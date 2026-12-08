@@ -155,4 +155,41 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
     }
+
+    public function test_inactive_users_cannot_sign_in(): void
+    {
+        $this->app->setLocale('pt_BR');
+        $this->createUser(['active' => false]);
+
+        $this->from('/admin/login')
+            ->post('/admin/login', ['email' => 'ada@example.com', 'password' => 'correct-horse'])
+            ->assertRedirect('/admin/login')
+            ->assertSessionHasErrors(['email' => 'Esta conta está desativada. Fale com um administrador.']);
+
+        $this->assertGuest();
+    }
+
+    public function test_inactive_users_with_a_wrong_password_get_the_usual_message(): void
+    {
+        $this->createUser(['active' => false]);
+
+        $this->post('/admin/login', ['email' => 'ada@example.com', 'password' => 'wrong'])
+            ->assertSessionHasErrors(['email' => 'Incorrect e-mail or password.']);
+    }
+
+    public function test_users_deactivated_while_signed_in_are_signed_out(): void
+    {
+        $user = $this->createUser();
+        $this->actingAs($user);
+
+        $this->get('/admin/orders')->assertOk();
+
+        $user->forceFill(['active' => false])->save();
+
+        $this->get('/admin/orders')
+            ->assertRedirect('/admin/login')
+            ->assertSessionHasErrors(['email' => 'This account is deactivated. Contact an administrator.']);
+
+        $this->assertGuest();
+    }
 }

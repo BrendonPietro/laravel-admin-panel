@@ -143,4 +143,13 @@ class AdminPanel
             && $user->two_factor_secret !== null
             && $user->two_factor_confirmed_at !== null;
     }
+
+    /**
+     * Whether the user may sign in. Models without the AdminPanelUser trait
+     * have no status: their users are always active.
+     */
+    public function isActive(?Authenticatable $user): bool
+    {
+        return $user !== null && (! method_exists($user, 'isActive') || $user->isActive());
+    }
 }

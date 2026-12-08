@@ -14,10 +14,11 @@ use Illuminate\Validation\Rules\Password;
 use Livewire\Component;
 
 /**
- * Creates or edits a user: name, e-mail, password and roles.
+ * Creates or edits a user: name, e-mail, password, roles and status.
  *
  * Only super admins may give super admin roles or edit super admins, and the
- * last super admin keeps the role.
+ * last active super admin keeps the role and stays active. Nobody deactivates
+ * themselves.
  */
 class UserForm extends Component
 {
@@ -33,6 +34,8 @@ class UserForm extends Component
 
     /** @var list<string> */
     public array $roles = [];
+
+    public bool $active = true;
 
     public function mount(int|string|null $userKey = null): void
     {
@@ -52,6 +55,7 @@ class UserForm extends Component
         $this->name = (string) $user->name;
         $this->email = (string) $user->email;
         $this->roles = $user->roles->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $this->active = AdminPanel::isActive($user);
     }
 
     /**
@@ -60,6 +64,22 @@ class UserForm extends Component
     public static function canManage(Model $user): bool
     {
         return AdminPanel::user()?->isSuperAdmin() || ! $user->isSuperAdmin();
+    }
+
+    /**
+     * Why the signed-in user can't deactivate this user, or null when they can.
+     */
+    public static function deactivationError(Model $user): ?string
+    {
+        if ($user->is(AdminPanel::user())) {
+            return __('admin-panel::messages.user_deactivate_self');
+        }
+
+        if (AdminPanel::isActive($user) && $user->isSuperAdmin() && SuperAdmins::isLast($user->getKey())) {
+            return __('admin-panel::messages.last_super_admin');
+        }
+
+        return null;
     }
 
     public function save(): void
@@ -95,8 +115,16 @@ class UserForm extends Component
             return;
         }
 
+        $active = $user === null || $this->active;
+
+        if ($user !== null && ! $active && AdminPanel::isActive($user) && ($error = static::deactivationError($user)) !== null) {
+            $this->addError('active', $error);
+
+            return;
+        }
+
         $user ??= new $model;
-        $user->forceFill(['name' => $validated['name'], 'email' => $validated['email']]);
+        $user->forceFill(['name' => $validated['name'], 'email' => $validated['email'], 'active' => $active]);
 
         if ($validated['password'] !== null && $validated['password'] !== '') {
             $user->forceFill(['password' => Hash::make($validated['password'])]);
@@ -135,6 +163,7 @@ class UserForm extends Component
         return view('admin-panel::livewire.access.user-form', [
             'roleOptions' => $this->roleOptions(),
             'editing' => $this->userKey !== null,
+            'editingSelf' => $this->userKey !== null && (string) $this->userKey === (string) AdminPanel::user()?->getAuthIdentifier(),
         ]);
     }
 }

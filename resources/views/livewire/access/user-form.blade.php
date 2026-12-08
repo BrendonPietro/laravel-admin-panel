@@ -13,6 +13,16 @@
                 :required="! $editing"
             />
             <x-admin-panel::input name="password_confirmation" type="password" wire:model="password_confirmation" :label="__('admin-panel::messages.auth_confirm_password')" autocomplete="new-password" :required="! $editing" />
+
+            @if ($editing && ! $editingSelf)
+                <x-admin-panel::toggle
+                    name="active"
+                    wire:model="active"
+                    :checked="$active"
+                    :label="__('admin-panel::messages.user_active')"
+                    :hint="__('admin-panel::messages.user_active_hint')"
+                />
+            @endif
         </div>
     </x-admin-panel::card>
 
