@@ -131,18 +131,18 @@ class User extends Authenticatable
 }
 ```
 
-**2. Add the two-factor columns** to the `users` table:
+**2. Add the two-factor columns** to the `users` table (the same tag publishes the roles and permissions tables):
 
 ```bash
 php artisan vendor:publish --tag=admin-panel-migrations
 php artisan migrate
 ```
 
-**3. Create the first user**, interactively or with options:
+**3. Create the first user**, interactively or with options (`--super-admin` gives the super admin role, see below):
 
 ```bash
 php artisan admin-panel:user
-php artisan admin-panel:user --name="Ada Lovelace" --email=ada@example.com --password="a long password"
+php artisan admin-panel:user --name="Ada Lovelace" --email=ada@example.com --password="a long password" --super-admin
 ```
 
 Configure mail delivery as usual (`MAIL_MAILER=log` writes the e-mails to the log during development).
@@ -176,6 +176,65 @@ Guests are sent to `admin-panel.login` and come back to the page they asked for 
 The URL prefix of the sign-in screens is `admin-panel.path`, like the rest of the panel. The new password rules follow `Password::defaults()`, which the app can set in a service provider.
 
 > The panel takes over Fortify in the app: it sets Fortify's guard, password broker and features, and replaces Fortify's routes with its own. Don't use Fortify for another login in the same app.
+
+## Users, roles and permissions
+
+An own implementation (no third-party permission package), built on Laravel's Gates:
+
+- the app declares **permissions by module and action**: view, create, update, delete, plus custom actions;
+- **roles** hold a set of permissions; users have one or more roles; a **super admin** role is allowed everything;
+- permissions are plain Gate abilities (`orders.view`), so `$user->can()`, `@can`, `Gate::authorize()`, the `can:` route middleware and the sidebar menu (`->can()`) all work with them;
+- what each user may do is **cached**, and the cache is refreshed whenever a role, its permissions or a user's roles change;
+- **Users** and **Roles** screens (menu group "Access"), with a permission matrix per role.
+
+Publish and run the migrations (`roles`, `permissions`, `permission_role`, `role_user`) if you haven't yet:
+
+```bash
+php artisan vendor:publish --tag=admin-panel-migrations
+php artisan migrate
+```
+
+The `AdminPanelUser` trait (see Authentication) adds `roles()`, `syncRoles()`, `hasRole()`, `hasPermission()` and `isSuperAdmin()` to the user model.
+
+### Declaring permissions
+
+In a service provider's `boot()` method:
+
+```php
+use BrendonPietro\AdminPanel\Access\PermissionRegistry;
+use BrendonPietro\AdminPanel\Facades\AdminPanel;
+
+AdminPanel::permissions(function (PermissionRegistry $permissions) {
+    $permissions->module('orders', 'orders.title')   // label: plain text or a translation key
+        ->crud()                                      // orders.view, orders.create, orders.update, orders.delete
+        ->action('export', 'orders.export');          // orders.export
+});
+```
+
+Then protect routes, menu items and actions with them:
+
+```php
+Route::middleware(['admin-panel', 'can:orders.view'])->get('admin/orders', OrderController::class);
+
+MenuItem::make('orders.title')->route('orders.index')->can('orders.view');
+
+@can('orders.export') … @endcan
+```
+
+The package declares `users.*` and `roles.*` for its own screens. Abilities that are not declared are left to the app's own Gates and policies, except for super admins, who pass every check.
+
+### Super admins
+
+Create the first user as a super admin, or promote an existing one:
+
+```bash
+php artisan admin-panel:user --super-admin
+php artisan admin-panel:super-admin ada@example.com
+```
+
+To keep the panel manageable, only super admins can give or edit super admin roles and edit super admins, users can't delete themselves, and the last super admin can't lose the role.
+
+Set `admin-panel.access.enabled` to `false` to leave out the Users and Roles screens (roles and permissions keep working).
 
 ## Sidebar menu
 
