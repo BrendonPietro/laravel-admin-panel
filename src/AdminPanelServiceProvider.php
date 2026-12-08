@@ -13,6 +13,7 @@ use BrendonPietro\AdminPanel\Auth\Responses\LogoutResponse;
 use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetLinkResponse;
 use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetResponse;
 use BrendonPietro\AdminPanel\Console\CreateUserCommand;
+use BrendonPietro\AdminPanel\Console\MakeSuperAdminCommand;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Http\Middleware\Authenticate;
 use BrendonPietro\AdminPanel\Http\Middleware\EnsureTwoFactorIsEnabled;
@@ -94,7 +95,7 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->registerDefaultMenu();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateUserCommand::class]);
+            $this->commands([CreateUserCommand::class, MakeSuperAdminCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/admin-panel.php' => config_path('admin-panel.php'),
