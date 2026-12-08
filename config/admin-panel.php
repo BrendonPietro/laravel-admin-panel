@@ -42,6 +42,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Users, roles and permissions
+    |--------------------------------------------------------------------------
+    |
+    | Screens to manage users and roles, with the "Access" menu group and the
+    | users.* and roles.* permissions. The app declares its own permissions
+    | with AdminPanel::permissions() (see the README).
+    |
+    */
+
+    'access' => [
+        'enabled' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Brand
     |--------------------------------------------------------------------------
     |

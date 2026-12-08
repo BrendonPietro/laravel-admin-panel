@@ -1,5 +1,6 @@
 <?php
 
+use BrendonPietro\AdminPanel\Http\Controllers\AccessPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\Auth\AuthPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\DashboardController;
 use BrendonPietro\AdminPanel\Http\Controllers\ProfileController;
@@ -42,6 +43,18 @@ Route::prefix(config('admin-panel.path'))
 
             if (config('admin-panel.dashboard.enabled')) {
                 Route::get('/', DashboardController::class)->name('dashboard');
+            }
+
+            if (config('admin-panel.access.enabled')) {
+                Route::controller(AccessPageController::class)->group(function () {
+                    Route::get('users', 'users')->middleware('can:users.view')->name('users.index');
+                    Route::get('users/create', 'createUser')->middleware('can:users.create')->name('users.create');
+                    Route::get('users/{user}/edit', 'editUser')->middleware('can:users.update')->name('users.edit');
+
+                    Route::get('roles', 'roles')->middleware('can:roles.view')->name('roles.index');
+                    Route::get('roles/create', 'createRole')->middleware('can:roles.create')->name('roles.create');
+                    Route::get('roles/{role}/edit', 'editRole')->middleware('can:roles.update')->name('roles.edit');
+                });
             }
         });
     });

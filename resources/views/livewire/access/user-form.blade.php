@@ -1,0 +1,45 @@
+<form wire:submit="save" class="ap-access-form" novalidate>
+    <x-admin-panel::card :title="__('admin-panel::messages.user_details')">
+        <div class="ap-access-form__fields">
+            <x-admin-panel::input name="name" wire:model="name" :label="__('admin-panel::messages.profile_name')" autocomplete="off" required />
+            <x-admin-panel::input name="email" type="email" wire:model="email" :label="__('admin-panel::messages.auth_email')" autocomplete="off" required />
+            <x-admin-panel::input
+                name="password"
+                type="password"
+                wire:model="password"
+                :label="__('admin-panel::messages.auth_password')"
+                :hint="$editing ? __('admin-panel::messages.user_password_hint') : null"
+                autocomplete="new-password"
+                :required="! $editing"
+            />
+            <x-admin-panel::input name="password_confirmation" type="password" wire:model="password_confirmation" :label="__('admin-panel::messages.auth_confirm_password')" autocomplete="new-password" :required="! $editing" />
+        </div>
+    </x-admin-panel::card>
+
+    <x-admin-panel::card :title="__('admin-panel::messages.roles')" :description="__('admin-panel::messages.user_roles_hint')">
+        <fieldset @class(['ap-access-form__roles', 'ap-field--invalid' => $errors->has('roles') || $errors->has('roles.*')])>
+            <legend class="ap-sr-only">{{ __('admin-panel::messages.roles') }}</legend>
+
+            @forelse ($roleOptions as $id => $roleName)
+                <label class="ap-check" wire:key="role-{{ $id }}">
+                    <input type="checkbox" class="ap-check__input" value="{{ $id }}" wire:model="roles">
+                    <span>{{ $roleName }}</span>
+                </label>
+            @empty
+                <p class="ap-text-muted">{{ __('admin-panel::messages.roles_empty') }}</p>
+            @endforelse
+
+            @error('roles')
+                <p class="ap-field__error">{{ $message }}</p>
+            @enderror
+            @error('roles.*')
+                <p class="ap-field__error">{{ $message }}</p>
+            @enderror
+        </fieldset>
+    </x-admin-panel::card>
+
+    <div class="ap-access-form__actions">
+        <x-admin-panel::button variant="ghost" :href="route('admin-panel.users.index')">{{ __('admin-panel::messages.cancel') }}</x-admin-panel::button>
+        <x-admin-panel::button type="submit" wire:target="save">{{ __('admin-panel::messages.save') }}</x-admin-panel::button>
+    </div>
+</form>

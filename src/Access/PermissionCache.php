@@ -1,0 +1,68 @@
+<?php
+
+namespace BrendonPietro\AdminPanel\Access;
+
+use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+
+/**
+ * What each user may do (super admin flag and permission names), cached per
+ * user. Any change to roles, their permissions or who has them calls flush(),
+ * which moves every user to a new cache version.
+ */
+class PermissionCache
+{
+    protected const VERSION_KEY = 'admin-panel.access.version';
+
+    /** @var array<string, array{super_admin: bool, permissions: list<string>}> */
+    protected array $resolved = [];
+
+    public function __construct(protected Repository $cache) {}
+
+    /**
+     * @return array{super_admin: bool, permissions: list<string>}
+     */
+    public function for(Model $user): array
+    {
+        // Users not saved yet have no roles.
+        if (! $user->exists) {
+            return ['super_admin' => false, 'permissions' => []];
+        }
+
+        $key = 'admin-panel.access.'.$this->version().'.'.$user->getMorphClass().'.'.$user->getKey();
+
+        return $this->resolved[$key] ??= $this->cache->remember($key, now()->addDay(), fn () => $this->load($user));
+    }
+
+    public function flush(): void
+    {
+        $this->cache->forever(self::VERSION_KEY, Str::random(12));
+        $this->resolved = [];
+    }
+
+    protected function version(): string
+    {
+        $version = $this->cache->get(self::VERSION_KEY);
+
+        if ($version === null) {
+            $version = Str::random(12);
+            $this->cache->forever(self::VERSION_KEY, $version);
+        }
+
+        return $version;
+    }
+
+    /**
+     * @return array{super_admin: bool, permissions: list<string>}
+     */
+    protected function load(Model $user): array
+    {
+        $roles = $user->roles()->with('permissions')->get();
+
+        return [
+            'super_admin' => $roles->contains('is_super_admin', true),
+            'permissions' => $roles->flatMap->permissions->pluck('name')->unique()->sort()->values()->all(),
+        ];
+    }
+}

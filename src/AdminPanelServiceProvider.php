@@ -2,6 +2,8 @@
 
 namespace BrendonPietro\AdminPanel;
 
+use BrendonPietro\AdminPanel\Access\PermissionCache;
+use BrendonPietro\AdminPanel\Access\PermissionRegistry;
 use BrendonPietro\AdminPanel\Auth\RedirectIfTwoFactorAuthenticatable;
 use BrendonPietro\AdminPanel\Auth\ResetUserPassword;
 use BrendonPietro\AdminPanel\Auth\Responses\FailedTwoFactorLoginResponse;
@@ -15,15 +17,22 @@ use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Http\Middleware\Authenticate;
 use BrendonPietro\AdminPanel\Http\Middleware\EnsureTwoFactorIsEnabled;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
+use BrendonPietro\AdminPanel\Livewire\Access\RoleForm;
+use BrendonPietro\AdminPanel\Livewire\Access\RolesTable;
+use BrendonPietro\AdminPanel\Livewire\Access\UserForm;
+use BrendonPietro\AdminPanel\Livewire\Access\UsersTable;
 use BrendonPietro\AdminPanel\Livewire\Profile\TwoFactorAuthentication;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdatePassword;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdateProfileInformation;
 use BrendonPietro\AdminPanel\Navigation\Menu;
+use BrendonPietro\AdminPanel\Navigation\MenuGroup;
 use BrendonPietro\AdminPanel\Navigation\MenuItem;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Actions\AttemptToAuthenticate;
@@ -52,6 +61,8 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/admin-panel.php', 'admin-panel');
 
         $this->app->singleton(IconRegistry::class, fn () => new IconRegistry([__DIR__.'/../resources/icons']));
+        $this->app->singleton(PermissionRegistry::class);
+        $this->app->scoped(PermissionCache::class);
         $this->app->singleton(AdminPanel::class);
         $this->app->scoped(Menu::class, fn ($app) => new Menu($app->make(AdminPanel::class)->menuBuilders()));
         $this->app->scoped(ToastManager::class, fn ($app) => new ToastManager($app->make('session.store')));
@@ -67,6 +78,7 @@ class AdminPanelServiceProvider extends ServiceProvider
 
         $this->configureFortify();
         $this->registerAuthentication();
+        $this->registerAccess();
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 
         Blade::componentNamespace('BrendonPietro\\AdminPanel\\View\\Components', 'admin-panel');
@@ -74,6 +86,10 @@ class AdminPanelServiceProvider extends ServiceProvider
         Livewire::component('admin-panel.profile.information', UpdateProfileInformation::class);
         Livewire::component('admin-panel.profile.password', UpdatePassword::class);
         Livewire::component('admin-panel.profile.two-factor', TwoFactorAuthentication::class);
+        Livewire::component('admin-panel.access.users-table', UsersTable::class);
+        Livewire::component('admin-panel.access.user-form', UserForm::class);
+        Livewire::component('admin-panel.access.roles-table', RolesTable::class);
+        Livewire::component('admin-panel.access.role-form', RoleForm::class);
 
         $this->registerDefaultMenu();
 
@@ -166,6 +182,32 @@ class AdminPanelServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([Authenticate::class]);
     }
 
+    /**
+     * Roles and permissions: super admins pass every Gate check; declared
+     * permissions ("orders.view") pass when one of the user's roles has them.
+     */
+    protected function registerAccess(): void
+    {
+        Gate::before(function (mixed $user, string $ability) {
+            if (! $user instanceof Model || ! method_exists($user, 'isSuperAdmin')) {
+                return null;
+            }
+
+            if ($user->isSuperAdmin()) {
+                return true;
+            }
+
+            return $this->app->make(PermissionRegistry::class)->has($ability) && $user->hasPermission($ability) ? true : null;
+        });
+
+        if (config('admin-panel.access.enabled')) {
+            $this->app->make(AdminPanel::class)->permissions(function (PermissionRegistry $permissions) {
+                $permissions->module('users', 'admin-panel::messages.users')->crud()->sort(1000);
+                $permissions->module('roles', 'admin-panel::messages.roles')->crud()->sort(1001);
+            });
+        }
+    }
+
     protected function registerDefaultMenu(): void
     {
         $this->app->make(AdminPanel::class)->menu(function (Menu $menu) {
@@ -175,6 +217,25 @@ class AdminPanelServiceProvider extends ServiceProvider
                         ->route('admin-panel.dashboard')
                         ->icon('layout-dashboard')
                         ->sort(-100),
+                );
+            }
+
+            if (config('admin-panel.access.enabled')) {
+                $menu->add(
+                    MenuGroup::make('admin-panel::messages.access')
+                        ->sort(1000)
+                        ->add(
+                            MenuItem::make('admin-panel::messages.users')
+                                ->route('admin-panel.users.index')
+                                ->activeOn('admin-panel.users.*')
+                                ->icon('users')
+                                ->can('users.view'),
+                            MenuItem::make('admin-panel::messages.roles')
+                                ->route('admin-panel.roles.index')
+                                ->activeOn('admin-panel.roles.*')
+                                ->icon('shield')
+                                ->can('roles.view'),
+                        ),
                 );
             }
         });
