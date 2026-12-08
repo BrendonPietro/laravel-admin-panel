@@ -384,6 +384,98 @@ public function updatedProductId(): void
 
 **Pending:** the image upload and the repeater do not support Livewire yet (`wire:model`, `WithFileUploads`, server-side changes to the rows). They will be added with their first Livewire use; until then use them in regular forms, and loop over arrays with `wire:model="items.{{ $index }}.quantity"` in components.
 
+## Tables
+
+A Livewire data table with search, filters, sorting, pagination, row and bulk actions, and columns the user can show or hide. Extend `TableComponent` and declare the query, columns, filters and actions:
+
+```php
+use BrendonPietro\AdminPanel\Tables\Action;
+use BrendonPietro\AdminPanel\Tables\BulkAction;
+use BrendonPietro\AdminPanel\Tables\Column;
+use BrendonPietro\AdminPanel\Tables\Filters\BooleanFilter;
+use BrendonPietro\AdminPanel\Tables\Filters\DateRangeFilter;
+use BrendonPietro\AdminPanel\Tables\Filters\SelectFilter;
+use BrendonPietro\AdminPanel\Tables\TableComponent;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+
+class ProductsTable extends TableComponent
+{
+    protected ?string $defaultSort = 'name';
+
+    protected function query(): Builder
+    {
+        return Product::query()->with('category');
+    }
+
+    protected function columns(): array
+    {
+        return [
+            Column::make('name', __('products.name'))->searchable()->sortable()->toggleable(false),
+            Column::make('category.name', __('products.category'))->searchable(),
+            Column::make('price', __('products.price'))->money()->sortable(),
+            Column::make('weight', __('products.weight'))->weight()->hiddenByDefault(),
+            Column::make('active', __('products.active'))->boolean(),
+            Column::make('status', __('products.status'))->badge(['draft' => 'warning', 'published' => 'success']),
+            Column::make('created_at', __('products.created_at'))->date()->sortable(),
+        ];
+    }
+
+    protected function filters(): array
+    {
+        return [
+            SelectFilter::make('status', __('products.status'))->options(['draft' => '…', 'published' => '…']),
+            SelectFilter::make('category', __('products.category'))->column('category_id')->multiple()->options($categories),
+            BooleanFilter::make('active', __('products.active')),
+            DateRangeFilter::make('created_at', __('products.created_at')),
+        ];
+    }
+
+    protected function actions(): array
+    {
+        return [
+            Action::make('edit', __('Edit'))->icon('pencil')->url(fn (Product $product) => route('products.edit', $product)),
+            Action::make('delete', __('Delete'))->icon('trash')->danger()->confirm()
+                ->visible(fn (Product $product) => auth()->user()->can('delete', $product))
+                ->handle(function (Product $product) {
+                    $product->delete();
+                    $this->toast('success', __('products.deleted'));
+                }),
+        ];
+    }
+
+    protected function bulkActions(): array
+    {
+        return [
+            BulkAction::make('delete', __('Delete'))->icon('trash')->danger()->confirm()
+                ->visible(fn () => auth()->user()->can('delete', Product::class))
+                ->handle(fn (Collection $products) => $products->each->delete()),
+        ];
+    }
+
+    protected function headerActions(): array
+    {
+        return [Action::make('create', __('products.new'))->icon('plus')->url(fn () => route('products.create'))];
+    }
+}
+```
+
+```blade
+<x-admin-panel::layout :title="__('products.title')">
+    <livewire:products-table />
+</x-admin-panel::layout>
+```
+
+**Columns.** `name` is an attribute or a dotted relation path (`category.name`). Types: text (default), `money()` (cents, with the configured currency symbol), `weight()` (grams, `kg` or `g`), `number($decimals)`, `boolean()`, `date()` / `dateTime()` (formats from the translations, or pass one), and `badge($colors, $labels)`; backed enums show their `label()` and `color()` methods when they have them. `format(fn ($value, $record) => …)` returns text (escaped) or an `HtmlString`; `view('…')` renders a Blade view with `$record` and `$value`; `value(fn ($record) => …)` computes the value. `searchable()` and `sortable()` accept a closure for computed columns (`fn (Builder $query, string $term)` / `fn (Builder $query, string $direction)`); relation columns need one to be sorted. Columns can be hidden by the user unless `toggleable(false)`; `hiddenByDefault()` starts them hidden. The user's choice is kept in the session.
+
+**Filters.** `SelectFilter` (`multiple()`, `searchable()`), `BooleanFilter` (all / yes / no, `labels()` to rename) and `DateRangeFilter` (from / until, inclusive). They filter the column with their name; use `column()` for another one, or `query(fn (Builder $query, $value) => …)` for anything else. Active filters show as chips the user can remove.
+
+**Actions.** Row actions are links (`url()`) or server actions (`handle()`); `confirm()` asks first (the delete texts are the default for `danger()` actions), and `visible()` hides them per row. Server actions reload the record through `query()` and check `visible()` again before running, so the table's query is the scope of everything it can touch. Bulk actions receive the selected records (or every record matching the search and filters, when the user selects them all) loaded the same way. `headerActions()` adds links to the toolbar and to the empty state.
+
+**State.** Search (`q`), sort (`sort`, `dir`), filters, page and rows per page (`per_page`) live in the URL, so a filtered list can be bookmarked or shared; values that do not match the declared columns and filters are dropped. Other settings: `$defaultSort`, `$defaultDirection`, `$perPageOptions` (the first is the default), `label()` (accessible name), `emptyStateTitle()`, `emptyStateDescription()` and `emptyStateIcon()`. `filteredQuery()` returns the query with the current search, filters and sort, e.g. for exports. Use one table per page (the URL keys are shared).
+
+On small screens each row becomes a card with label / value pairs, and a select replaces the sortable headers. `.ap-table` and `.ap-badge` can also be used on their own in plain Blade lists.
+
 ## Testing
 
 ```bash
