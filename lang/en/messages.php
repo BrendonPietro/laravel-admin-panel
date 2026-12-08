@@ -93,6 +93,8 @@ return [
     'table_all_selected' => 'All :count results selected',
     'table_clear_selection' => 'Clear selection',
     'table_bulk_actions' => 'Actions for the selected rows',
+    'table_bulk_delete_title' => '{1} Delete 1 item?|[2,*] Delete :count items?',
+    'table_bulk_delete_all_title' => 'Delete all :count results?',
     'table_actions' => 'Actions',
     'table_results' => '{0} No results|{1} 1 result|[2,*] :count results',
     'table_showing' => 'Showing :from–:to of :total',

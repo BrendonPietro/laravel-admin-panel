@@ -76,6 +76,8 @@ class ProductsTable extends TableComponent
                 Product::query()->whereKey($products->modelKeys())->update(['active' => true]);
                 $this->toast('success', 'Activated '.$products->count());
             }),
+            BulkAction::make('delete', 'Delete')->icon('trash')->danger()->confirm()
+                ->handle(fn (Collection $products) => Product::query()->whereKey($products->modelKeys())->delete()),
             BulkAction::make('hidden', 'Hidden')->visible(false)->handle(fn () => null),
         ];
     }

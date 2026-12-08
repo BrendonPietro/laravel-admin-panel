@@ -270,6 +270,28 @@ class TableComponentTest extends TestCase
         $this->assertSame(19, Product::where('active', true)->count());
     }
 
+    public function test_bulk_delete_confirmation_counts_the_selected_rows(): void
+    {
+        $this->addProducts(17);
+
+        $keys = Product::query()->where('status', '!=', 'archived')->orderBy('id')->limit(2)->pluck('id')->map(fn ($id) => (string) $id)->all();
+
+        $component = Livewire::test(ProductsTable::class)
+            ->set('selected', [$keys[0]])
+            ->assertSeeHtml('data-confirm-title="Delete 1 item?"')
+            ->set('selected', $keys)
+            ->assertSeeHtml('data-confirm-title="Delete 2 items?"')
+            ->assertSeeHtml('data-confirm="This cannot be undone."')
+            ->assertSeeHtml('data-confirm-variant="danger"');
+
+        $component->set('filters.status', 'draft')->call('togglePage')->call('selectAllMatching')
+            ->assertSeeHtml('data-confirm-title="Delete all 18 results?"')
+            ->call('runBulkAction', 'delete');
+
+        $this->assertSame(0, Product::where('status', 'draft')->count());
+        $this->assertSame(3, Product::count());
+    }
+
     public function test_columns_can_be_shown_and_hidden_and_the_choice_is_kept(): void
     {
         Livewire::test(ProductsTable::class)

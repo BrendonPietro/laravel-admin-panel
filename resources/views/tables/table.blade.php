@@ -140,7 +140,7 @@
             </div>
             <div class="ap-table-bulk__actions">
                 @foreach ($bulkActions as $action)
-                    @php($confirmation = $action->getConfirmation())
+                    @php($confirmation = $action->getConfirmation($selectedCount, $selectsAllMatching))
                     <x-admin-panel::button
                         size="sm"
                         :variant="$action->getVariant()"

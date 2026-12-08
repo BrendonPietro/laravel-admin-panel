@@ -3,6 +3,7 @@
 namespace BrendonPietro\AdminPanel\Tests\Unit;
 
 use BrendonPietro\AdminPanel\Tables\Action;
+use BrendonPietro\AdminPanel\Tables\BulkAction;
 use BrendonPietro\AdminPanel\Tables\Column;
 use BrendonPietro\AdminPanel\Tables\Filters\BooleanFilter;
 use BrendonPietro\AdminPanel\Tables\Filters\DateRangeFilter;
@@ -97,6 +98,25 @@ class TableDefinitionsTest extends TestCase
         $this->assertSame('Paid', $select->describe('paid'));
         $this->assertSame('One, Two', $multiple->describe(['1', '2']));
         $this->assertSame('No', $boolean->describe('0'));
+    }
+
+    public function test_bulk_delete_confirmation_title_counts_the_rows(): void
+    {
+        $delete = BulkAction::make('delete', 'Delete')->danger()->confirm();
+
+        $this->assertSame('Delete 1 item?', $delete->getConfirmation(1)['title']);
+        $this->assertSame('Delete 5 items?', $delete->getConfirmation(5)['title']);
+        $this->assertSame('Delete all 40 results?', $delete->getConfirmation(40, allMatching: true)['title']);
+
+        // An explicit title wins, and other bulk actions keep the generic one.
+        $this->assertSame('Remove them?', BulkAction::make('delete')->danger()->confirm(title: 'Remove them?')->getConfirmation(5)['title']);
+        $this->assertSame('Are you sure?', BulkAction::make('publish')->confirm()->getConfirmation(5)['title']);
+
+        app()->setLocale('pt_BR');
+
+        $this->assertSame('Excluir 1 item?', $delete->getConfirmation(1)['title']);
+        $this->assertSame('Excluir 2 itens?', $delete->getConfirmation(2)['title']);
+        $this->assertSame('Excluir todos os 40 resultados?', $delete->getConfirmation(40, allMatching: true)['title']);
     }
 
     public function test_action_confirmation_defaults_depend_on_the_variant(): void

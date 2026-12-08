@@ -93,6 +93,8 @@ return [
     'table_all_selected' => 'Todos os :count resultados selecionados',
     'table_clear_selection' => 'Limpar seleção',
     'table_bulk_actions' => 'Ações para as linhas selecionadas',
+    'table_bulk_delete_title' => '{1} Excluir 1 item?|[2,*] Excluir :count itens?',
+    'table_bulk_delete_all_title' => 'Excluir todos os :count resultados?',
     'table_actions' => 'Ações',
     'table_results' => '{0} Nenhum resultado|{1} 1 resultado|[2,*] :count resultados',
     'table_showing' => 'Mostrando :from–:to de :total',
