@@ -1,9 +1,11 @@
 {
     "private": true,
-    "description": "Dev tooling only: compiles the SCSS design system to catch errors. The package itself ships SCSS sources.",
+    "type": "module",
+    "description": "Dev tooling only: compiles the SCSS design system and runs the JS tests. The package itself ships SCSS and JS sources.",
     "scripts": {
         "build:css": "sass --no-source-map resources/scss/admin-panel.scss build/admin-panel.css",
-        "test:scss": "sass --no-source-map resources/scss/admin-panel.scss build/admin-panel.css && sass --no-source-map tests/scss/themed.scss build/themed.css"
+        "test:scss": "sass --no-source-map resources/scss/admin-panel.scss build/admin-panel.css && sass --no-source-map tests/scss/themed.scss build/themed.css",
+        "test:js": "node --test \"tests/js/*.test.js\""
     },
     "devDependencies": {
         "sass": "^1.108.2"

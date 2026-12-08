@@ -53,3 +53,6 @@ jobs:
 
       # Compiles the design system with the default and a custom theme.
       - run: npm ci && npm run test:scss
+
+      # Form component logic (masks, scaled numbers, model sync) with node:test.
+      - run: npm run test:js
