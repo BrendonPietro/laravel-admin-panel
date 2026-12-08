@@ -74,7 +74,13 @@
                                 <td class="ap-permission-matrix__other">
                                     @foreach ($custom as $action)
                                         <label class="ap-check">
-                                            <input type="checkbox" class="ap-check__input" value="{{ $module->permission($action) }}" wire:model.live="permissions">
+                                            <input
+                                                type="checkbox"
+                                                class="ap-check__input"
+                                                value="{{ $module->permission($action) }}"
+                                                wire:model.live="permissions"
+                                                aria-label="{{ $module->actionLabel($action) }} · {{ $module->label() }}"
+                                            >
                                             <span>{{ $module->actionLabel($action) }}</span>
                                         </label>
                                     @endforeach

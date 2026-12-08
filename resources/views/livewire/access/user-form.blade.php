@@ -17,8 +17,8 @@
     </x-admin-panel::card>
 
     <x-admin-panel::card :title="__('admin-panel::messages.roles')" :description="__('admin-panel::messages.user_roles_hint')">
-        <fieldset @class(['ap-access-form__roles', 'ap-field--invalid' => $errors->has('roles') || $errors->has('roles.*')])>
-            <legend class="ap-sr-only">{{ __('admin-panel::messages.roles') }}</legend>
+        {{-- The card title already names the group: no second heading or legend. --}}
+        <div role="group" aria-label="{{ __('admin-panel::messages.roles') }}" @class(['ap-access-form__roles', 'ap-field--invalid' => $errors->has('roles') || $errors->has('roles.*')])>
 
             @forelse ($roleOptions as $id => $roleName)
                 <label class="ap-check" wire:key="role-{{ $id }}">
@@ -35,7 +35,7 @@
             @error('roles.*')
                 <p class="ap-field__error">{{ $message }}</p>
             @enderror
-        </fieldset>
+        </div>
     </x-admin-panel::card>
 
     <div class="ap-access-form__actions">
