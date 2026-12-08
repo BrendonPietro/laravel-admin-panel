@@ -1,0 +1,315 @@
+@php
+    $hasBulk = $bulkActions !== [];
+    $hasActions = $actions !== [];
+    $toggleable = array_values(array_filter($allColumns, fn ($column) => $column->isToggleable()));
+    $colspan = count($columns) + ($hasBulk ? 1 : 0) + ($hasActions ? 1 : 0);
+    $firstColumn = $columns[0] ?? null;
+    $filterMap = collect($filterList)->keyBy('name');
+@endphp
+
+<div class="ap-table-card" id="{{ $tableId }}" x-data="{ filtersOpen: @js($activeFilters !== []) }">
+    {{-- Toolbar: search, filters, columns, header actions --}}
+    <div class="ap-table-toolbar">
+        @if ($searchable)
+            <div class="ap-table-search">
+                <label for="{{ $tableId }}-search" class="ap-sr-only">{{ __('admin-panel::messages.table_search_label') }}</label>
+                <x-admin-panel::icon name="search" size="sm" class="ap-table-search__icon" />
+                <input
+                    type="search"
+                    id="{{ $tableId }}-search"
+                    class="ap-input ap-table-search__input"
+                    placeholder="{{ __('admin-panel::messages.table_search') }}"
+                    autocomplete="off"
+                    maxlength="100"
+                    wire:model.live.debounce.400ms="search"
+                >
+            </div>
+        @endif
+
+        <div class="ap-table-toolbar__buttons">
+            @if ($filterList !== [])
+                <button
+                    type="button"
+                    class="ap-btn ap-btn--outline"
+                    x-on:click="filtersOpen = ! filtersOpen"
+                    x-bind:aria-expanded="filtersOpen.toString()"
+                    aria-controls="{{ $tableId }}-filters"
+                >
+                    <x-admin-panel::icon name="funnel" size="sm" />
+                    {{ __('admin-panel::messages.table_filters') }}
+                    @if ($activeFilters !== [])
+                        <span class="ap-table-count">{{ count($activeFilters) }}</span>
+                    @endif
+                </button>
+            @endif
+
+            @if (count($toggleable) > 0)
+                <div class="ap-popover" x-data="{ open: false }" x-on:keydown.escape.stop="open = false; $refs.button.focus()" x-on:click.outside="open = false">
+                    <button
+                        type="button"
+                        class="ap-btn ap-btn--outline"
+                        x-ref="button"
+                        x-on:click="open = ! open"
+                        x-bind:aria-expanded="open.toString()"
+                        aria-controls="{{ $tableId }}-columns"
+                    >
+                        <x-admin-panel::icon name="sliders-horizontal" size="sm" />
+                        {{ __('admin-panel::messages.table_columns') }}
+                    </button>
+                    <div class="ap-popover__panel" id="{{ $tableId }}-columns" x-show="open" x-cloak x-transition.opacity>
+                        <fieldset class="ap-table-columns">
+                            <legend class="ap-sr-only">{{ __('admin-panel::messages.table_columns') }}</legend>
+                            @foreach ($toggleable as $column)
+                                <label class="ap-check" wire:key="column-toggle-{{ $column->name }}">
+                                    <input
+                                        type="checkbox"
+                                        class="ap-check__input"
+                                        @checked(! in_array($column->name, $hiddenColumns, true))
+                                        wire:click="toggleColumn(@js($column->name))"
+                                    >
+                                    <span>{{ $column->label() }}</span>
+                                </label>
+                            @endforeach
+                        </fieldset>
+                        <button type="button" class="ap-btn ap-btn--ghost ap-btn--sm" wire:click="resetColumns">
+                            {{ __('admin-panel::messages.table_reset_columns') }}
+                        </button>
+                    </div>
+                </div>
+            @endif
+
+            @foreach ($headerActions as $action)
+                <x-admin-panel::button :href="$action->getUrl(null)" :variant="$action->getVariant() === 'ghost' ? 'primary' : $action->getVariant()" :icon="$action->getIcon()">
+                    {{ $action->label() }}
+                </x-admin-panel::button>
+            @endforeach
+        </div>
+    </div>
+
+    {{-- Filters --}}
+    @if ($filterList !== [])
+        <div class="ap-table-filters" id="{{ $tableId }}-filters" x-show="filtersOpen" x-cloak>
+            <div class="ap-grid">
+                @foreach ($filterList as $filter)
+                    <div class="ap-col-12 ap-col-md-6 ap-col-lg-4" wire:key="filter-{{ $filter->name }}">
+                        @include($filter->view(), [
+                            'filter' => $filter,
+                            'model' => 'filters.'.$filter->name,
+                            'id' => $tableId.'-filter-'.\Illuminate\Support\Str::slug($filter->name),
+                        ])
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    @if ($activeFilters !== [])
+        <div class="ap-table-chips">
+            @foreach ($activeFilters as $name => $value)
+                <span class="ap-chip" wire:key="filter-chip-{{ $name }}">
+                    <span><span class="ap-table-chips__label">{{ $filterMap[$name]->label() }}:</span> {{ $filterMap[$name]->describe($value) }}</span>
+                    <button
+                        type="button"
+                        class="ap-chip__remove"
+                        wire:click="removeFilter(@js($name))"
+                        aria-label="{{ __('admin-panel::messages.table_remove_filter', ['label' => $filterMap[$name]->label()]) }}"
+                    >
+                        <x-admin-panel::icon name="x" size="sm" />
+                    </button>
+                </span>
+            @endforeach
+            <button type="button" class="ap-btn ap-btn--ghost ap-btn--sm" wire:click="clearFilters">{{ __('admin-panel::messages.table_clear_filters') }}</button>
+        </div>
+    @endif
+
+    {{-- Selection and bulk actions --}}
+    @if ($hasBulk && $selectedCount > 0)
+        <div class="ap-table-bulk" role="region" aria-label="{{ __('admin-panel::messages.table_bulk_actions') }}">
+            <div class="ap-table-bulk__info">
+                @if ($selectsAllMatching)
+                    <strong>{{ __('admin-panel::messages.table_all_selected', ['count' => $records->total()]) }}</strong>
+                @else
+                    <strong>{{ trans_choice('admin-panel::messages.table_selected', $selectedCount, ['count' => $selectedCount]) }}</strong>
+                    @if ($pageSelected && $records->total() > count($pageKeys))
+                        <button type="button" class="ap-link-button" wire:click="selectAllMatching">
+                            {{ __('admin-panel::messages.table_select_all_matching', ['count' => $records->total()]) }}
+                        </button>
+                    @endif
+                @endif
+                <button type="button" class="ap-link-button" wire:click="clearSelection">{{ __('admin-panel::messages.table_clear_selection') }}</button>
+            </div>
+            <div class="ap-table-bulk__actions">
+                @foreach ($bulkActions as $action)
+                    @php($confirmation = $action->getConfirmation())
+                    <x-admin-panel::button
+                        size="sm"
+                        :variant="$action->getVariant()"
+                        :icon="$action->getIcon()"
+                        wire:click="runBulkAction({{ \Illuminate\Support\Js::from($action->name) }})"
+                        wire:target="runBulkAction({{ \Illuminate\Support\Js::from($action->name) }})"
+                        :data-confirm="$confirmation['message'] ?? null"
+                        :data-confirm-title="$confirmation['title'] ?? null"
+                        :data-confirm-button="$confirmation['button'] ?? null"
+                        :data-confirm-variant="$confirmation ? ($action->isDanger() ? 'danger' : 'primary') : null"
+                    >
+                        {{ $action->label() }}
+                    </x-admin-panel::button>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    {{-- Small screens: sort select (the header is hidden there) --}}
+    @if ($sortableColumns !== [] && $records->isNotEmpty())
+        <div class="ap-table-mobile-sort">
+            <label for="{{ $tableId }}-sort" class="ap-label">{{ __('admin-panel::messages.table_sort_by') }}</label>
+            <select id="{{ $tableId }}-sort" class="ap-input ap-select" x-on:change="$wire.sortUsing($event.target.value)">
+                @if ($sortColumn === null)
+                    <option value="" selected>—</option>
+                @endif
+                @foreach ($sortableColumns as $column)
+                    @foreach (['asc', 'desc'] as $direction)
+                        <option value="{{ $column->name }}:{{ $direction }}" @selected($sortColumn === $column->name && $sortDirection === $direction)>
+                            {{ __('admin-panel::messages.table_sort_'.$direction, ['label' => $column->label()]) }}
+                        </option>
+                    @endforeach
+                @endforeach
+            </select>
+        </div>
+    @endif
+
+    {{-- Announces the result count after searching or filtering --}}
+    <div class="ap-sr-only" role="status" aria-live="polite">{{ trans_choice('admin-panel::messages.table_results', $records->total(), ['count' => $records->total()]) }}</div>
+
+    <div class="ap-table-wrap" wire:loading.delay.class="ap-table-wrap--loading">
+        @if ($records->isEmpty())
+            @if ($isFiltered)
+                <x-admin-panel::empty-state icon="search" :title="__('admin-panel::messages.table_no_results_title')" :description="__('admin-panel::messages.table_no_results_description')">
+                    <x-slot:actions>
+                        <x-admin-panel::button variant="outline" wire:click="clearSearchAndFilters">{{ __('admin-panel::messages.table_clear_search_and_filters') }}</x-admin-panel::button>
+                    </x-slot:actions>
+                </x-admin-panel::empty-state>
+            @else
+                <x-admin-panel::empty-state :icon="$emptyIcon" :title="$emptyTitle" :description="$emptyDescription">
+                    @if ($headerActions !== [])
+                        <x-slot:actions>
+                            @foreach ($headerActions as $action)
+                                <x-admin-panel::button :href="$action->getUrl(null)" :icon="$action->getIcon()">{{ $action->label() }}</x-admin-panel::button>
+                            @endforeach
+                        </x-slot:actions>
+                    @endif
+                </x-admin-panel::empty-state>
+            @endif
+        @else
+            <table class="ap-table ap-table--stack">
+                @if ($tableLabel)
+                    <caption class="ap-sr-only">{{ $tableLabel }}</caption>
+                @endif
+                <thead>
+                    <tr>
+                        @if ($hasBulk)
+                            <th scope="col" class="ap-table__select">
+                                <input
+                                    type="checkbox"
+                                    class="ap-check__input"
+                                    aria-label="{{ __('admin-panel::messages.table_select_page') }}"
+                                    @checked($pageSelected)
+                                    x-effect="$el.indeterminate = @js($pagePartiallySelected)"
+                                    wire:click="togglePage"
+                                >
+                            </th>
+                        @endif
+                        @foreach ($columns as $column)
+                            @php($sorted = $sortColumn === $column->name)
+                            <th
+                                scope="col"
+                                class="ap-table__cell--{{ $column->align() }}"
+                                @if ($column->isSortable()) aria-sort="{{ $sorted ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}" @endif
+                            >
+                                @if ($column->isSortable())
+                                    <button type="button" class="ap-table__sort" wire:click="sortBy(@js($column->name))">
+                                        {{ $column->label() }}
+                                        <x-admin-panel::icon :name="$sorted ? ($sortDirection === 'asc' ? 'arrow-up' : 'arrow-down') : 'arrow-up-down'" size="sm" class="ap-table__sort-icon" />
+                                    </button>
+                                @else
+                                    {{ $column->label() }}
+                                @endif
+                            </th>
+                        @endforeach
+                        @if ($hasActions)
+                            <th scope="col" class="ap-table__actions"><span class="ap-sr-only">{{ __('admin-panel::messages.table_actions') }}</span></th>
+                        @endif
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($records as $record)
+                        @php($key = $recordKey($record))
+                        <tr wire:key="row-{{ $key }}" @class(['is-selected' => $selectsAllMatching || in_array($key, $selected, true)])>
+                            @if ($hasBulk)
+                                <td class="ap-table__select">
+                                    <input
+                                        type="checkbox"
+                                        class="ap-check__input"
+                                        value="{{ $key }}"
+                                        aria-label="{{ __('admin-panel::messages.table_select_row', ['label' => $firstColumn ? ($firstColumn->text($record) ?: $key) : $key]) }}"
+                                        wire:model.live="selected"
+                                        @disabled($selectsAllMatching)
+                                    >
+                                </td>
+                            @endif
+                            @foreach ($columns as $column)
+                                <td class="ap-table__cell--{{ $column->align() }}" data-label="{{ $column->label() }}">{{ $column->render($record) }}</td>
+                            @endforeach
+                            @if ($hasActions)
+                                <td class="ap-table__actions">
+                                    <div class="ap-table__actions-group">
+                                        @foreach ($actions as $action)
+                                            @continue(! $action->isVisible($record))
+                                            @php($url = $action->getUrl($record))
+                                            @php($confirmation = $action->getConfirmation())
+                                            @php($iconOnly = $action->getIcon() !== null)
+                                            @if ($url !== null)
+                                                <a
+                                                    href="{{ $url }}"
+                                                    @class(['ap-btn', 'ap-btn--sm', 'ap-btn--'.$action->getVariant(), 'ap-btn--icon' => $iconOnly])
+                                                    @if ($iconOnly) aria-label="{{ $action->label() }}" title="{{ $action->label() }}" @endif
+                                                    @if ($action->opensInNewTab()) target="_blank" rel="noopener" @endif
+                                                >
+                                                    @if ($iconOnly)
+                                                        <x-admin-panel::icon :name="$action->getIcon()" size="sm" />
+                                                    @else
+                                                        {{ $action->label() }}
+                                                    @endif
+                                                </a>
+                                            @elseif ($action->hasHandler())
+                                                <x-admin-panel::button
+                                                    size="sm"
+                                                    :variant="$action->getVariant()"
+                                                    :icon="$action->getIcon()"
+                                                    wire:click="runAction({{ \Illuminate\Support\Js::from($action->name) }}, {{ \Illuminate\Support\Js::from($key) }})"
+                                                    wire:target="runAction({{ \Illuminate\Support\Js::from($action->name) }}, {{ \Illuminate\Support\Js::from($key) }})"
+                                                    :aria-label="$iconOnly ? $action->label() : null"
+                                                    :title="$iconOnly ? $action->label() : null"
+                                                    :data-confirm="$confirmation['message'] ?? null"
+                                                    :data-confirm-title="$confirmation['title'] ?? null"
+                                                    :data-confirm-button="$confirmation['button'] ?? null"
+                                                    :data-confirm-variant="$confirmation ? ($action->isDanger() ? 'danger' : 'primary') : null"
+                                                >
+                                                    @unless ($iconOnly)
+                                                        {{ $action->label() }}
+                                                    @endunless
+                                                </x-admin-panel::button>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                </td>
+                            @endif
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </div>
+
+    @include('admin-panel::tables.pagination')
+</div>
