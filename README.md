@@ -360,7 +360,29 @@ $product->photos()->whereKey($images->removed())->delete();
 </x-admin-panel::repeater>
 ```
 
-Inside a repeater, fields take `row="column"` instead of `name`: they are submitted as `items[0][quantity]`, `items[1][quantity]`… and show the errors of `items.N.quantity` on the right row. Rows can be added, removed (down to `min`) and reordered by dragging the handle or with the arrow buttons; changes are announced to screen readers. `input`, `textarea`, `toggle`, `select`, `currency` and `weight` work in rows. The repeater is meant for regular forms; in Livewire components, loop over the array with `wire:model="items.{{ $index }}.quantity"` instead.
+Inside a repeater, fields take `row="column"` instead of `name`: they are submitted as `items[0][quantity]`, `items[1][quantity]`… and show the errors of `items.N.quantity` on the right row. Rows can be added, removed (down to `min`) and reordered by dragging the handle or with the arrow buttons; changes are announced to screen readers. `input`, `textarea`, `toggle`, `select`, `currency` and `weight` work in rows. The repeater is meant for regular forms (see [Forms in Livewire](#forms-in-livewire)).
+
+### Forms in Livewire
+
+Put `wire:model` on the field as on a native control. The searchable and multiple selects bind the hidden native select, and money and weight bind the integer. Modifiers work as usual: with `wire:model.live.blur` a money field syncs when the user leaves it, and a select syncs on each pick. When the component changes a bound property on the server (a product sets the price, the weight recalculates the total), the fields show the new value: chips and the selected label follow the select, and money and weight reformat the integer. A value the user is still typing is not rewritten while it already matches the property. The same goes for `x-model` bound to an Alpine property.
+
+```php
+public ?int $productId = null;
+
+public int $price = 0;
+
+public function updatedProductId(): void
+{
+    $this->price = Product::find($this->productId)?->price ?? 0;
+}
+```
+
+```blade
+<x-admin-panel::select name="product_id" label="Product" searchable :options="$products" wire:model.live="productId" />
+<x-admin-panel::currency name="price" label="Price" wire:model="price" />
+```
+
+**Pending:** the image upload and the repeater do not support Livewire yet (`wire:model`, `WithFileUploads`, server-side changes to the rows). They will be added with their first Livewire use; until then use them in regular forms, and loop over arrays with `wire:model="items.{{ $index }}.quantity"` in components.
 
 ## Testing
 
@@ -368,6 +390,7 @@ Inside a repeater, fields take `row="column"` instead of `name`: they are submit
 composer test
 composer lint:test
 npm ci && npm run test:scss   # compiles the design system (default and custom theme)
+npm run test:js               # form component scripts (node:test)
 ```
 
 ## License
