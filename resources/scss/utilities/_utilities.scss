@@ -1,0 +1,199 @@
+@use 'sass:map';
+@use '../settings' as s;
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// Small, predictable utility set. All prefixed with `ap-` so they never clash
+// with the consuming app's own styles.
+
+// Display (responsive: .ap-d-md-flex) -----------------------------------------
+
+$displays: none, block, inline, inline-block, flex, inline-flex, grid;
+
+@each $value in $displays {
+    .ap-d-#{$value} {
+        display: $value !important;
+    }
+}
+
+@each $bp, $width in s.$breakpoints {
+    @include m.up($bp) {
+        @each $value in $displays {
+            .ap-d-#{$bp}-#{$value} {
+                display: $value !important;
+            }
+        }
+    }
+}
+
+// Flexbox ---------------------------------------------------------------------
+
+.ap-flex-row {
+    flex-direction: row !important;
+}
+
+.ap-flex-col {
+    flex-direction: column !important;
+}
+
+.ap-flex-wrap {
+    flex-wrap: wrap !important;
+}
+
+.ap-flex-1 {
+    flex: 1 1 0% !important;
+    min-width: 0;
+}
+
+.ap-shrink-0 {
+    flex-shrink: 0 !important;
+}
+
+@each $name, $value in ('start': flex-start, 'center': center, 'end': flex-end, 'baseline': baseline, 'stretch': stretch) {
+    .ap-items-#{$name} {
+        align-items: $value !important;
+    }
+}
+
+@each $name, $value in ('start': flex-start, 'center': center, 'end': flex-end, 'between': space-between) {
+    .ap-justify-#{$name} {
+        justify-content: $value !important;
+    }
+}
+
+@each $key, $value in s.$spacers {
+    .ap-gap-#{$key} {
+        gap: f.space($key) !important;
+    }
+}
+
+// Spacing: .ap-m-4, .ap-mt-2, .ap-mx-auto, .ap-p-6, .ap-py-3… ----------------
+
+$spacing-properties: (
+    'm': margin,
+    'p': padding,
+);
+
+$spacing-sides: (
+    '': null,
+    't': block-start,
+    'b': block-end,
+    's': inline-start,
+    'e': inline-end,
+    'x': inline,
+    'y': block,
+);
+
+@each $abbr, $property in $spacing-properties {
+    @each $side, $logical in $spacing-sides {
+        $prop: $property;
+
+        @if $logical {
+            $prop: '#{$property}-#{$logical}';
+        }
+
+        @each $key, $value in s.$spacers {
+            .ap-#{$abbr}#{$side}-#{$key} {
+                #{$prop}: f.space($key) !important;
+            }
+        }
+
+        @if $abbr == 'm' {
+            .ap-#{$abbr}#{$side}-auto {
+                #{$prop}: auto !important;
+            }
+        }
+    }
+}
+
+// Typography ------------------------------------------------------------------
+
+@each $name, $size in s.$font-sizes {
+    .ap-text-#{$name} {
+        font-size: f.token('font-size-#{$name}') !important;
+    }
+}
+
+@each $name, $weight in s.$font-weights {
+    .ap-font-#{$name} {
+        font-weight: f.token('font-weight-#{$name}') !important;
+    }
+}
+
+@each $align in start, center, end {
+    .ap-text-#{$align} {
+        text-align: $align !important;
+    }
+}
+
+.ap-text-muted {
+    color: f.token('text-muted') !important;
+}
+
+.ap-text-body {
+    color: f.token('text-color') !important;
+}
+
+@each $name, $color in f.theme-colors() {
+    .ap-text-#{$name} {
+        color: f.token('#{$name}-700') !important;
+    }
+
+    .ap-bg-#{$name}-subtle {
+        background-color: f.token('#{$name}-50') !important;
+    }
+}
+
+.ap-truncate {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+.ap-nowrap {
+    white-space: nowrap !important;
+}
+
+.ap-tabular-nums {
+    font-variant-numeric: tabular-nums !important;
+}
+
+// Surfaces --------------------------------------------------------------------
+
+.ap-bg-surface {
+    background-color: f.token('surface') !important;
+}
+
+.ap-bg-muted {
+    background-color: f.token('surface-muted') !important;
+}
+
+.ap-border {
+    border: 1px solid f.token('border-color') !important;
+}
+
+@each $name, $radius in s.$radii {
+    .ap-rounded-#{$name} {
+        border-radius: f.token('radius-#{$name}') !important;
+    }
+}
+
+@each $name, $shadow in s.$shadows {
+    .ap-shadow-#{$name} {
+        box-shadow: f.token('shadow-#{$name}') !important;
+    }
+}
+
+// Sizing and misc -------------------------------------------------------------
+
+.ap-w-full {
+    width: 100% !important;
+}
+
+.ap-min-w-0 {
+    min-width: 0 !important;
+}
+
+.ap-sr-only {
+    @include m.visually-hidden;
+}

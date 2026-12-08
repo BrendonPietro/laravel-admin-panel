@@ -40,3 +40,16 @@ jobs:
       - run: composer update --prefer-dist --no-interaction --no-progress
 
       - run: vendor/bin/phpunit
+
+  scss:
+    name: SCSS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # Compiles the design system with the default and a custom theme.
+      - run: npm ci && npm run test:scss

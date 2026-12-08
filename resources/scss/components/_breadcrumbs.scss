@@ -1,0 +1,41 @@
+@use '../functions' as f;
+
+.ap-breadcrumbs__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('1') f.space('2');
+    padding: 0;
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+    list-style: none;
+}
+
+.ap-breadcrumbs__item {
+    display: inline-flex;
+    align-items: center;
+    gap: f.space('2');
+    min-width: 0;
+
+    a {
+        display: inline-flex;
+        align-items: center;
+        gap: f.space('1');
+        color: inherit;
+        text-decoration: none;
+
+        &:hover {
+            color: f.token('text-color');
+            text-decoration: underline;
+        }
+    }
+
+    [aria-current='page'] {
+        color: f.token('text-color');
+        font-weight: f.token('font-weight-medium');
+    }
+}
+
+.ap-breadcrumbs__separator {
+    color: f.token('border-color');
+}

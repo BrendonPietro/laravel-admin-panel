@@ -1,0 +1,90 @@
+@use '../functions' as f;
+@use '../mixins' as m;
+
+.ap-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: f.space('2');
+    min-height: 2.5rem;
+    padding: f.space('2') f.space('4');
+    border: 1px solid transparent;
+    border-radius: f.token('radius-md');
+    font-size: f.token('font-size-sm');
+    font-weight: f.token('font-weight-medium');
+    line-height: 1.25rem;
+    text-decoration: none;
+    white-space: nowrap;
+    user-select: none;
+
+    @include m.transition(background-color, border-color, color, box-shadow);
+
+    &:disabled,
+    &[aria-disabled='true'] {
+        cursor: not-allowed;
+        opacity: 0.55;
+        pointer-events: none;
+    }
+}
+
+// Solid variants for every theme color: .ap-btn--primary, .ap-btn--danger…
+@each $name, $color in f.theme-colors() {
+    .ap-btn--#{$name} {
+        background: f.token($name);
+        color: f.token('#{$name}-contrast');
+
+        &:hover {
+            background: f.token('#{$name}-600');
+        }
+
+        &:active {
+            background: f.token('#{$name}-700');
+        }
+    }
+}
+
+.ap-btn--outline {
+    border-color: f.token('border-color');
+    background: f.token('surface');
+    color: f.token('text-color');
+    box-shadow: f.token('shadow-sm');
+
+    &:hover {
+        background: f.token('surface-muted');
+    }
+}
+
+.ap-btn--ghost {
+    background: transparent;
+    color: inherit;
+
+    &:hover {
+        background: f.token('surface-muted');
+    }
+}
+
+.ap-btn--sm {
+    min-height: 2rem;
+    padding: f.space('1') f.space('3');
+    font-size: f.token('font-size-xs');
+}
+
+.ap-btn--lg {
+    min-height: 3rem;
+    padding: f.space('3') f.space('5');
+    font-size: f.token('font-size-base');
+}
+
+// Square button holding only an icon (always pair it with an accessible label).
+.ap-btn--icon {
+    width: 2.5rem;
+    padding: 0;
+
+    &.ap-btn--sm {
+        width: 2rem;
+    }
+
+    &.ap-btn--lg {
+        width: 3rem;
+    }
+}

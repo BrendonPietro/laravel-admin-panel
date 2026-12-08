@@ -1,0 +1,61 @@
+@use '../settings' as s;
+@use '../functions' as f;
+@use '../mixins' as m;
+
+.ap-topbar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: f.token('z-sticky');
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: f.space('3');
+    height: f.token('topbar-height');
+    padding-inline: f.token('content-padding-x');
+    border-block-end: 1px solid f.token('border-color');
+    background: f.token('surface');
+
+    @include m.up(s.$sidebar-breakpoint) {
+        padding-inline: s.$content-padding-x-lg;
+    }
+}
+
+.ap-topbar__toggle {
+    margin-inline-start: calc(#{f.space('2')} * -1);
+
+    @include m.up(s.$sidebar-breakpoint) {
+        display: none;
+    }
+}
+
+.ap-topbar__start,
+.ap-topbar__end {
+    display: flex;
+    align-items: center;
+    gap: f.space('2');
+    min-width: 0;
+}
+
+.ap-topbar__start {
+    flex: 1;
+}
+
+.ap-topbar__user {
+    display: flex;
+    align-items: center;
+    gap: f.space('2');
+    min-width: 0;
+    font-size: f.token('font-size-sm');
+    font-weight: f.token('font-weight-medium');
+}
+
+.ap-topbar__user-name {
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @include m.down('sm') {
+        display: none;
+    }
+}

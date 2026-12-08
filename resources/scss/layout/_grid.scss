@@ -1,0 +1,40 @@
+@use 'sass:map';
+@use '../settings' as s;
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// 12-column CSS grid:
+// <div class="ap-grid"><div class="ap-col-12 ap-col-md-6">…</div></div>
+
+.ap-container {
+    width: 100%;
+    max-width: f.token('content-max-width');
+    margin-inline: auto;
+}
+
+.ap-grid {
+    display: grid;
+    grid-template-columns: repeat(#{s.$grid-columns}, minmax(0, 1fr));
+    gap: f.token('grid-gap');
+
+    // Children without a column class take the full row.
+    > :where(*) {
+        grid-column: 1 / -1;
+    }
+}
+
+@for $i from 1 through s.$grid-columns {
+    .ap-col-#{$i} {
+        grid-column: span $i / span $i;
+    }
+}
+
+@each $bp, $width in s.$breakpoints {
+    @include m.up($bp) {
+        @for $i from 1 through s.$grid-columns {
+            .ap-col-#{$bp}-#{$i} {
+                grid-column: span $i / span $i;
+            }
+        }
+    }
+}

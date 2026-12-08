@@ -1,0 +1,65 @@
+@use '../functions' as f;
+@use '../mixins' as m;
+
+body {
+    font-family: f.token('font-family-base');
+    font-size: f.token('font-size-base');
+    line-height: f.token('line-height-base');
+    color: f.token('text-color');
+    background-color: f.token('body-bg');
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: f.token('font-family-heading');
+    font-weight: f.token('heading-font-weight');
+    line-height: f.token('line-height-tight');
+}
+
+h1 {
+    font-size: f.token('font-size-2xl');
+}
+
+h2 {
+    font-size: f.token('font-size-xl');
+}
+
+h3 {
+    font-size: f.token('font-size-lg');
+}
+
+h4,
+h5,
+h6 {
+    font-size: f.token('font-size-base');
+}
+
+a {
+    color: f.token('link-color');
+    text-underline-offset: 0.15em;
+}
+
+code,
+kbd,
+pre,
+samp {
+    font-family: f.token('font-family-mono');
+    font-size: 0.925em;
+}
+
+small {
+    font-size: f.token('font-size-sm');
+}
+
+:focus-visible {
+    @include m.focus-ring;
+}
+
+::selection {
+    background-color: f.token('primary-100');
+    color: f.token('primary-900');
+}

@@ -1,0 +1,69 @@
+@use '../settings' as s;
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// Page frame: fixed sidebar + main column (topbar and content).
+
+.ap-skip-link {
+    position: absolute;
+    inset-block-start: f.space('2');
+    inset-inline-start: f.space('2');
+    z-index: calc(#{f.token('z-toast')} + 1);
+    padding: f.space('2') f.space('4');
+    border-radius: f.token('radius-md');
+    background: f.token('surface');
+    color: f.token('text-color');
+    font-weight: f.token('font-weight-medium');
+    box-shadow: f.token('shadow-lg');
+    transform: translateY(-200%);
+
+    &:focus {
+        transform: none;
+    }
+}
+
+.ap-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+.ap-shell__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    @include m.up(s.$sidebar-breakpoint) {
+        margin-inline-start: f.token('sidebar-width');
+    }
+}
+
+.ap-shell__overlay {
+    position: fixed;
+    inset: 0;
+    z-index: f.token('z-overlay');
+    background: rgb(15 23 42 / 0.5);
+
+    @include m.up(s.$sidebar-breakpoint) {
+        display: none !important;
+    }
+}
+
+.ap-main {
+    flex: 1;
+    width: 100%;
+    max-width: f.token('content-max-width');
+    margin-inline: auto;
+    padding: f.space('6') f.token('content-padding-x') f.space('10');
+
+    &:focus {
+        outline: none;
+    }
+
+    @include m.up(s.$sidebar-breakpoint) {
+        --ap-content-padding-x: #{s.$content-padding-x-lg};
+
+        padding-block-start: f.space('8');
+    }
+}
