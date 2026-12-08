@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel\Console;
 
+use BrendonPietro\AdminPanel\Access\SuperAdmins;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
@@ -11,6 +12,7 @@ use Illuminate\Validation\Rules\Password;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 
+use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\password;
 use function Laravel\Prompts\text;
 
@@ -18,7 +20,7 @@ use function Laravel\Prompts\text;
  * Creates a user who can sign in to the panel (e.g. the first one):
  *
  *     php artisan admin-panel:user
- *     php artisan admin-panel:user --name="Ada Lovelace" --email=ada@example.com --password=secret-password
+ *     php artisan admin-panel:user --name="Ada Lovelace" --email=ada@example.com --password=secret-password --super-admin
  */
 #[AsCommand(name: 'admin-panel:user')]
 class CreateUserCommand extends Command
@@ -26,7 +28,8 @@ class CreateUserCommand extends Command
     protected $signature = 'admin-panel:user
         {--name= : The user\'s name}
         {--email= : The e-mail used to sign in}
-        {--password= : The password (asked for when omitted)}';
+        {--password= : The password (asked for when omitted)}
+        {--super-admin : Give the user the super admin role (allowed everything)}';
 
     protected $description = 'Create a user who can sign in to the admin panel';
 
@@ -66,6 +69,12 @@ class CreateUserCommand extends Command
             return self::FAILURE;
         }
 
+        // The first user is usually the one who manages the others.
+        $superAdmin = $this->option('super-admin') || ($interactive && confirm(
+            label: __('admin-panel::messages.super_admin_question'),
+            default: SuperAdmins::userKeys()->isEmpty(),
+        ));
+
         $user = new $model;
         $user->forceFill([
             'name' => $input['name'],
@@ -73,7 +82,11 @@ class CreateUserCommand extends Command
             'password' => Hash::make($input['password']),
         ])->save();
 
-        $this->components->info(__('admin-panel::messages.user_created', ['email' => $user->email]));
+        if ($superAdmin && method_exists($user, 'syncRoles')) {
+            $user->syncRoles([SuperAdmins::role()]);
+        }
+
+        $this->components->info(__($superAdmin ? 'admin-panel::messages.super_admin_created' : 'admin-panel::messages.user_created', ['email' => $user->email]));
 
         return self::SUCCESS;
     }

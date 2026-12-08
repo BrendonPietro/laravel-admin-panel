@@ -1,0 +1,129 @@
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// User and role forms ------------------------------------------------------------
+
+.ap-access-form {
+    display: flex;
+    flex-direction: column;
+    gap: f.token('grid-gap');
+    max-width: 64rem;
+}
+
+.ap-access-form__fields {
+    display: grid;
+    gap: f.space('4');
+
+    @include m.up('md') {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.ap-access-form__roles {
+    display: grid;
+    gap: f.space('3');
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    @include m.up('sm') {
+        grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    }
+}
+
+.ap-access-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: f.space('2');
+}
+
+// Permission matrix ----------------------------------------------------------------
+
+.ap-permission-matrix {
+    overflow-x: auto;
+}
+
+.ap-permission-matrix__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: f.token('font-size-sm');
+
+    th,
+    td {
+        padding: f.space('3');
+        border-block-end: 1px solid f.token('border-color');
+        text-align: start;
+        vertical-align: middle;
+    }
+
+    thead th {
+        color: f.token('text-muted');
+        font-weight: f.token('font-weight-medium');
+        white-space: nowrap;
+    }
+
+    tbody tr:last-child > * {
+        border-block-end: 0;
+    }
+
+    // Stacked rows on small screens: each action on its own line.
+    @include m.down('md') {
+        thead {
+            @include m.visually-hidden;
+        }
+
+        tr,
+        th,
+        td {
+            display: block;
+        }
+
+        tbody tr {
+            padding-block: f.space('2');
+            border-block-end: 1px solid f.token('border-color');
+        }
+
+        tbody tr:last-child {
+            border-block-end: 0;
+        }
+
+        th,
+        td {
+            padding: f.space('1') 0;
+            border: 0;
+        }
+
+        td.ap-permission-matrix__action {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            text-align: start;
+
+            &::before {
+                content: attr(data-label);
+            }
+        }
+    }
+}
+
+.ap-permission-matrix__action {
+    @include m.up('md') {
+        text-align: center !important;
+    }
+}
+
+.ap-permission-matrix__module {
+    display: block;
+    font-weight: f.token('font-weight-semibold');
+}
+
+.ap-permission-matrix__toggle {
+    font-size: f.token('font-size-xs');
+}
+
+.ap-permission-matrix__other {
+    .ap-check + .ap-check {
+        margin-block-start: f.space('2');
+    }
+}

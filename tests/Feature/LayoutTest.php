@@ -40,6 +40,18 @@ class LayoutTest extends TestCase
             ->assertSee('<h1 class="ap-page-header__title">Dashboard</h1>', false);
     }
 
+    public function test_clicks_made_while_the_page_loads_are_held_until_the_panel_starts(): void
+    {
+        $html = $this->get('/admin')->assertOk()->getContent();
+
+        $script = strpos($html, "document.addEventListener('livewire:initialized'");
+
+        // An inline script, before the panel's own assets.
+        $this->assertNotFalse($script);
+        $this->assertLessThan(strpos($html, '</head>'), $script);
+        $this->assertStringContainsString('@click', $html);
+    }
+
     public function test_panel_is_translated(): void
     {
         $this->app->setLocale('pt_BR');

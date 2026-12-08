@@ -3,6 +3,7 @@
 namespace BrendonPietro\AdminPanel\Tests;
 
 use BrendonPietro\AdminPanel\AdminPanelServiceProvider;
+use BrendonPietro\AdminPanel\Models\Role;
 use BrendonPietro\AdminPanel\Tests\Auth\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Hash;
@@ -40,7 +41,7 @@ abstract class TestCase extends Orchestra
     }
 
     /**
-     * Creates the users table, with the two-factor columns of the package migration.
+     * Creates the users table (with the two-factor and active columns) and the roles and permissions tables of the package migrations.
      */
     protected function createUsersTable(): void
     {
@@ -54,6 +55,10 @@ abstract class TestCase extends Orchestra
         });
 
         (require __DIR__.'/../database/migrations/2026_01_01_000000_add_two_factor_columns_to_users_table.php')->up();
+
+        (require __DIR__.'/../database/migrations/2026_01_01_000100_create_access_tables.php')->up();
+
+        (require __DIR__.'/../database/migrations/2026_01_01_000200_add_active_column_to_users_table.php')->up();
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
@@ -85,5 +90,18 @@ abstract class TestCase extends Orchestra
         $this->actingAs($user);
 
         return $user;
+    }
+
+    /**
+     * Creates a role with the given permissions.
+     *
+     * @param  list<string>  $permissions
+     */
+    protected function createRole(string $name, array $permissions = [], bool $superAdmin = false): Role
+    {
+        $role = Role::query()->create(['name' => $name, 'is_super_admin' => $superAdmin]);
+        $role->syncPermissionNames($permissions);
+
+        return $role;
     }
 }

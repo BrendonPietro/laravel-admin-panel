@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel;
 
+use BrendonPietro\AdminPanel\Access\PermissionRegistry;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
 use BrendonPietro\AdminPanel\Navigation\Menu;
@@ -21,7 +22,7 @@ class AdminPanel
     /** @var array<int, Closure(Menu): mixed> */
     protected array $menuBuilders = [];
 
-    public function __construct(protected IconRegistry $icons) {}
+    public function __construct(protected IconRegistry $icons, protected PermissionRegistry $permissions) {}
 
     /**
      * Registers a sidebar menu builder:
@@ -43,6 +44,28 @@ class AdminPanel
     public function menuBuilders(): array
     {
         return $this->menuBuilders;
+    }
+
+    /**
+     * Declares permissions, grouped by module:
+     *
+     *     AdminPanel::permissions(fn (PermissionRegistry $permissions) => $permissions
+     *         ->module('orders', 'orders.title')->crud()->action('export', 'orders.export'));
+     *
+     * Each action becomes a Gate ability ("orders.view", "orders.export") granted through roles.
+     *
+     * @param  Closure(PermissionRegistry): mixed  $builder
+     */
+    public function permissions(Closure $builder): static
+    {
+        $this->permissions->register($builder);
+
+        return $this;
+    }
+
+    public function permissionRegistry(): PermissionRegistry
+    {
+        return $this->permissions;
     }
 
     /**
@@ -119,5 +142,14 @@ class AdminPanel
         return $this->supportsTwoFactor($user)
             && $user->two_factor_secret !== null
             && $user->two_factor_confirmed_at !== null;
+    }
+
+    /**
+     * Whether the user may sign in. Models without the AdminPanelUser trait
+     * have no status: their users are always active.
+     */
+    public function isActive(?Authenticatable $user): bool
+    {
+        return $user !== null && (! method_exists($user, 'isActive') || $user->isActive());
     }
 }

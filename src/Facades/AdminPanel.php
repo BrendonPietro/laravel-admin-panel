@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static \BrendonPietro\AdminPanel\AdminPanel icons(string $directory)
  * @method static \BrendonPietro\AdminPanel\Icons\IconRegistry iconRegistry()
  * @method static \BrendonPietro\AdminPanel\Feedback\ToastManager toast()
+ * @method static \BrendonPietro\AdminPanel\AdminPanel permissions(\Closure $builder)
+ * @method static \BrendonPietro\AdminPanel\Access\PermissionRegistry permissionRegistry()
  * @method static \Illuminate\Contracts\Auth\StatefulGuard guard()
  * @method static \Illuminate\Contracts\Auth\Authenticatable|null user()
  * @method static string homeUrl()
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static bool twoFactorRequired()
  * @method static bool supportsTwoFactor(\Illuminate\Contracts\Auth\Authenticatable|null $user)
  * @method static bool hasTwoFactor(\Illuminate\Contracts\Auth\Authenticatable|null $user)
+ * @method static bool isActive(\Illuminate\Contracts\Auth\Authenticatable|null $user)
  *
  * @see \BrendonPietro\AdminPanel\AdminPanel
  */

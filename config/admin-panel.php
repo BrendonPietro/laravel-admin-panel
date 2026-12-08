@@ -19,6 +19,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Error pages
+    |--------------------------------------------------------------------------
+    |
+    | Shows "access denied" (403) and "page not found" (404) inside the panel
+    | layout, in the panel language, for URLs under `path`. Unknown panel
+    | URLs also require a signed-in user. Set to false to keep the app's own
+    | error pages.
+    |
+    */
+
+    'error_pages' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Auth
     |--------------------------------------------------------------------------
     |
@@ -38,6 +52,21 @@ return [
             'enabled' => env('ADMIN_PANEL_TWO_FACTOR', true),
             'required' => env('ADMIN_PANEL_TWO_FACTOR_REQUIRED', false),
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Users, roles and permissions
+    |--------------------------------------------------------------------------
+    |
+    | Screens to manage users and roles, with the "Access" menu group and the
+    | users.* and roles.* permissions. The app declares its own permissions
+    | with AdminPanel::permissions() (see the README).
+    |
+    */
+
+    'access' => [
+        'enabled' => true,
     ],
 
     /*
