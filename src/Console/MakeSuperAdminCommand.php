@@ -31,8 +31,7 @@ class MakeSuperAdminCommand extends Command
         }
 
         $role = SuperAdmins::role();
-        $user->roles()->syncWithoutDetaching([$role->getKey()]);
-        $user->syncRoles($user->roles()->pluck('roles.id'));
+        $user->syncRoles($user->roles()->pluck('roles.id')->push($role->getKey())->unique());
 
         $this->components->info(__('admin-panel::messages.super_admin_granted', ['email' => $user->email, 'role' => $role->name]));
 
