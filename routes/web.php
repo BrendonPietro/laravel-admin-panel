@@ -4,6 +4,7 @@ use BrendonPietro\AdminPanel\Http\Controllers\AccessPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\AuditPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\Auth\AuthPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\DashboardController;
+use BrendonPietro\AdminPanel\Http\Controllers\ImportController;
 use BrendonPietro\AdminPanel\Http\Controllers\ProfileController;
 use BrendonPietro\AdminPanel\Http\Controllers\SettingsPageController;
 use BrendonPietro\AdminPanel\Http\Middleware\RedirectIfAuthenticated;
@@ -69,6 +70,13 @@ Route::prefix(config('admin-panel.path'))
             if (config('admin-panel.settings.enabled')) {
                 Route::get('settings', SettingsPageController::class)->middleware('can:settings.view')->name('settings');
             }
+
+            // Spreadsheet imports (each importer checks its own permission).
+            Route::controller(ImportController::class)->group(function () {
+                Route::get('import/{importer}', 'show')->name('imports.show');
+                Route::get('import/{importer}/template', 'template')->name('imports.template');
+                Route::get('imports/{import}/errors', 'errors')->whereNumber('import')->name('imports.errors');
+            });
 
             // Unknown panel URLs: matched after every other route (the app's too),
             // so guests go to the login and users get the panel's 404 page.

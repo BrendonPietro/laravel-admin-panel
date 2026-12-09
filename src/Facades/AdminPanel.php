@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static mixed withoutAuditing(\Closure $callback)
  * @method static \BrendonPietro\AdminPanel\AdminPanel settings(\Closure $builder)
  * @method static \BrendonPietro\AdminPanel\Settings\SettingsRegistry settingsRegistry()
+ * @method static \BrendonPietro\AdminPanel\AdminPanel importer(string $class)
+ * @method static string importUrl(string $importer)
  * @method static \Illuminate\Contracts\Auth\StatefulGuard guard()
  * @method static \Illuminate\Contracts\Auth\Authenticatable|null user()
  * @method static string homeUrl()

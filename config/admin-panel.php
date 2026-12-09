@@ -114,6 +114,79 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Imports
+    |--------------------------------------------------------------------------
+    |
+    | Spreadsheet imports (AdminPanel::importer()). Files are kept in
+    | `directory` on `disk` for the error report. Rows are read `chunk_size`
+    | at a time; files with more than `queue_after_rows` rows are analyzed
+    | and imported in the queue (`queue_connection` / `queue`, null = the
+    | app's default) while the screen shows the progress.
+    |
+    */
+
+    'imports' => [
+        'disk' => 'local',
+        'directory' => 'admin-panel/imports',
+        'max_file_size_kb' => 10240,
+        'chunk_size' => 500,
+        'queue_after_rows' => 1000,
+        'queue_connection' => null,
+        'queue' => null,
+        'preview_rows' => 10,
+        'listed_errors' => 50,
+        // Files of older imports are deleted by admin-panel:spreadsheets-prune (0 = keep).
+        'keep_files_days' => 30,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Exports
+    |--------------------------------------------------------------------------
+    |
+    | Table exports (TableComponent::exporting()). Rows are read `chunk_size`
+    | at a time; exports with more than `queue_after_rows` rows are written
+    | in the queue and kept in `directory` on `disk` for `keep_days` days
+    | (admin-panel:spreadsheets-prune). PDFs are built in memory, so they are
+    | limited to `pdf_max_rows`, and turn landscape above
+    | `pdf_landscape_after_columns` columns.
+    |
+    */
+
+    'exports' => [
+        'disk' => 'local',
+        'directory' => 'admin-panel/exports',
+        'chunk_size' => 500,
+        'queue_after_rows' => 1000,
+        'queue_connection' => null,
+        'queue' => null,
+        'keep_days' => 7,
+        'csv_delimiter' => ';',
+        'pdf_max_rows' => 2000,
+        'pdf_paper' => 'a4',
+        'pdf_landscape_after_columns' => 6,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Spreadsheets
+    |--------------------------------------------------------------------------
+    |
+    | Colors (RRGGBB) of the spreadsheets the panel writes: templates, error
+    | reports and exports.
+    |
+    */
+
+    'spreadsheets' => [
+        'colors' => [
+            'header_background' => '334155',
+            'header_border' => '1E293B',
+            'error_background' => 'FDE8E8',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Brand
     |--------------------------------------------------------------------------
     |

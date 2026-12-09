@@ -7,6 +7,8 @@ use BrendonPietro\AdminPanel\Audit\Auditor;
 use BrendonPietro\AdminPanel\Audit\AuditRegistry;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
+use BrendonPietro\AdminPanel\Imports\Importer;
+use BrendonPietro\AdminPanel\Imports\ImporterRegistry;
 use BrendonPietro\AdminPanel\Models\AuditLog;
 use BrendonPietro\AdminPanel\Navigation\Menu;
 use BrendonPietro\AdminPanel\Settings\SettingsRegistry;
@@ -15,6 +17,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
@@ -145,6 +148,38 @@ class AdminPanel
     public function settingsRegistry(): SettingsRegistry
     {
         return $this->settings;
+    }
+
+    /**
+     * Registers a spreadsheet importer; its screen is at
+     * route('admin-panel.imports.show', $class::key()).
+     *
+     * @param  class-string<Importer>  $class
+     */
+    public function importer(string $class): static
+    {
+        app(ImporterRegistry::class)->register($class);
+
+        // Declares the importer's permission ("products.import" adds "import" to the products module).
+        return $this->permissions(function (PermissionRegistry $permissions) use ($class) {
+            $permission = app($class)->permission();
+            $module = $permissions->module(Str::contains($permission, '.') ? Str::beforeLast($permission, '.') : $permission);
+            $action = Str::contains($permission, '.') ? Str::afterLast($permission, '.') : 'import';
+
+            if (! $module->hasAction($action)) {
+                $module->action($action);
+            }
+        });
+    }
+
+    /**
+     * URL of an importer's screen (e.g. for a table header action).
+     *
+     * @param  class-string<Importer>|string  $importer  class or key
+     */
+    public function importUrl(string $importer): string
+    {
+        return route('admin-panel.imports.show', is_subclass_of($importer, Importer::class) ? $importer::key() : $importer);
     }
 
     /**

@@ -51,6 +51,18 @@ class PermissionModule
         return $this;
     }
 
+    public function setLabel(string $label): static
+    {
+        $this->label = $label;
+
+        return $this;
+    }
+
+    public function hasAction(string $name): bool
+    {
+        return array_key_exists($name, $this->actions);
+    }
+
     public function sort(int $sort): static
     {
         $this->sort = $sort;
@@ -89,9 +101,10 @@ class PermissionModule
             return __($label);
         }
 
-        return in_array($action, self::STANDARD_ACTIONS, true)
-            ? __('admin-panel::messages.permission_'.$action)
-            : $action;
+        // Standard actions, import and export have built-in labels.
+        $key = 'admin-panel::messages.permission_'.$action;
+
+        return in_array($action, [...self::STANDARD_ACTIONS, 'import', 'export'], true) ? __($key) : $action;
     }
 
     /**

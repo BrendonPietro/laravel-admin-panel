@@ -39,7 +39,14 @@ class PermissionRegistry
      */
     public function module(string $name, ?string $label = null): PermissionModule
     {
-        return $this->modules[$name] ??= new PermissionModule($name, $label ?? $name);
+        $module = $this->modules[$name] ??= new PermissionModule($name, $label ?? $name);
+
+        // A module first reached without a label (e.g. by an importer) takes the one declared later.
+        if ($label !== null) {
+            $module->setLabel($label);
+        }
+
+        return $module;
     }
 
     /**
