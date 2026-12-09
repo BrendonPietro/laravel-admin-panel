@@ -537,3 +537,53 @@
     height: 2.25rem;
     padding: 0 f.space('1');
 }
+
+// Export menu -------------------------------------------------------------------
+
+.ap-table-export {
+    gap: f.space('1');
+    min-width: 15rem;
+    padding: f.space('2');
+}
+
+.ap-table-export__hint {
+    margin: 0 0 f.space('1');
+    padding: f.space('1') f.space('2');
+    color: f.token('text-muted');
+    font-size: f.token('font-size-xs');
+}
+
+.ap-table-export__option {
+    display: flex;
+    align-items: center;
+    gap: f.space('2');
+    inline-size: 100%;
+    padding: f.space('2');
+    border: 0;
+    border-radius: f.token('radius-sm');
+    background: none;
+    color: f.token('text-color');
+    font: inherit;
+    font-size: f.token('font-size-sm');
+    text-align: start;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background: f.token('surface-muted');
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: progress;
+    }
+}
+
+.ap-table-export__link {
+    inline-size: 100%;
+    margin-block-start: f.space('1');
+    padding: f.space('2');
+    border-block-start: 1px solid f.token('border-color');
+    color: f.token('link-color');
+    font-size: f.token('font-size-sm');
+}

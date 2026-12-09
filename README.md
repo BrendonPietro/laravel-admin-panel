@@ -193,7 +193,7 @@ An own implementation (no third-party permission package), built on Laravel's Ga
 - what each user may do is **cached**, and the cache is refreshed whenever a role, its permissions or a user's roles change;
 - **Users** and **Roles** screens (menu group "Access"), with a permission matrix per role.
 
-Publish and run the migrations (`roles`, `permissions`, `permission_role`, `role_user`, plus `audit_logs` and `settings` for the audit log and settings) if you haven't yet:
+Publish and run the migrations (`roles`, `permissions`, `permission_role`, `role_user`, plus `audit_logs`, `settings`, `imports` and `exports` for the audit log, settings, imports and exports) if you haven't yet:
 
 ```bash
 php artisan vendor:publish --tag=admin-panel-migrations
@@ -217,7 +217,7 @@ use BrendonPietro\AdminPanel\Facades\AdminPanel;
 AdminPanel::permissions(function (PermissionRegistry $permissions) {
     $permissions->module('orders', 'orders.title')   // label: plain text or a translation key
         ->crud()                                      // orders.view, orders.create, orders.update, orders.delete
-        ->action('export', 'orders.export');          // orders.export
+        ->actions(['export']);                       // orders.export (import and export have built-in labels)
 });
 ```
 
@@ -716,9 +716,94 @@ class ProductsTable extends TableComponent
 
 **Actions.** Row actions are links (`url()`) or server actions (`handle()`); `confirm()` asks first (the delete texts are the default for `danger()` actions), and `visible()` hides them per row. Server actions reload the record through `query()` and check `visible()` again before running, so the table's query is the scope of everything it can touch. Bulk actions receive the selected records (or every record matching the search and filters, when the user selects them all) loaded the same way. `headerActions()` adds links to the toolbar and to the empty state.
 
-**State.** Search (`q`), sort (`sort`, `dir`), filters, page and rows per page (`per_page`) live in the URL, so a filtered list can be bookmarked or shared; values that do not match the declared columns and filters are dropped. Other settings: `$defaultSort`, `$defaultDirection`, `$perPageOptions` (the first is the default), `label()` (accessible name), `emptyStateTitle()`, `emptyStateDescription()` and `emptyStateIcon()`. `filteredQuery()` returns the query with the current search, filters and sort, e.g. for exports. Use one table per page (the URL keys are shared).
+**State.** Search (`q`), sort (`sort`, `dir`), filters, page and rows per page (`per_page`) live in the URL, so a filtered list can be bookmarked or shared; values that do not match the declared columns and filters are dropped. Other settings: `$defaultSort`, `$defaultDirection`, `$perPageOptions` (the first is the default), `label()` (accessible name), `emptyStateTitle()`, `emptyStateDescription()` and `emptyStateIcon()`. `filteredQuery()` returns the query with the current search, filters and sort (see [Table exports](#table-exports)). Use one table per page (the URL keys are shared).
 
 On small screens each row becomes a card with label / value pairs, and a select replaces the sortable headers. `.ap-table` and `.ap-badge` can also be used on their own in plain Blade lists.
+
+## Spreadsheet imports
+
+Publish and run the migrations (`imports`, and `exports` for table exports) if you haven't yet. Declare an importer per entity and register it in a service provider's `boot()`:
+
+```php
+use BrendonPietro\AdminPanel\Imports\ImportColumn;
+use BrendonPietro\AdminPanel\Imports\Importer;
+
+class ProductImporter extends Importer
+{
+    public static function key(): string { return 'products'; }          // URL and permission: products.import
+
+    public function label(): string { return __('products.title'); }
+
+    public function model(): ?string { return Product::class; }
+
+    public function uniqueBy(): ?string { return 'code'; }               // create or update by code (null: always create)
+
+    public function columns(): array
+    {
+        return [
+            ImportColumn::make('code', __('products.code'))->required()->rules('max:20')->example('P-100')->hint(__('products.code_hint')),
+            ImportColumn::make('name', __('products.name'))->required()->example('Blue mug', 'Red plate')->aliases(['description']),
+            ImportColumn::make('price', __('products.price'))->money()->required()->rules('min:0')->example(1990),
+            ImportColumn::make('weight', __('products.weight'))->weight()->example(1500),
+            ImportColumn::make('active', __('products.active'))->boolean()->default(true),
+            ImportColumn::make('released_on', __('products.released_on'))->date(),
+            ImportColumn::make('status', __('products.status'))->select(['draft' => 'Draft', 'published' => 'Published']),
+            ImportColumn::make('category_id', __('products.category'))
+                ->using(fn (?string $name) => Category::query()->where('name', $name)->value('id')),
+        ];
+    }
+}
+
+AdminPanel::importer(ProductImporter::class);
+```
+
+The import screen is at `AdminPanel::importUrl(ProductImporter::class)` (e.g. a header action of the table). It works in steps:
+
+1. **File:** `.xlsx` or `.csv` (the CSV separator — `;`, `,`, tab or `|` — and the encoding, UTF-8 or Windows-1252, are detected). A template can be downloaded: a data sheet with the highlighted header and one or two example rows, and an "Instructions" sheet with each column, how to fill it, whether it is required, an example and the hint.
+2. **Columns:** spreadsheet columns are matched to fields by name (label, field or alias; case, accents and punctuation ignored), so spreadsheets that are not the template work too. The user can change the match or leave fields out.
+3. **Check:** every row is converted and validated, and the screen shows how many are valid, have errors, and will be created or updated, the first rows and the errors per row.
+4. **Import:** "only the valid rows" (rows with errors are skipped) or "all or nothing" (one transaction; refused while there are errors).
+
+**Types.** Cells are read as people type them in the current locale: `money()` "1.234,56" → 123456 cents; `weight()` "1,5" kg → 1500 grams (`weight('g')` for grams); `number($decimals)`; `integer()`; `boolean()` (yes/no, sim/não, 1/0, x…); `date()` in the translation's format (dd/mm/yyyy in pt_BR, also yyyy-mm-dd and Excel date cells) → `Y-m-d`; `select($options)` by value or label. Blank cells take the `default()`. A value that does not fit the type is an error of the row.
+
+**Validation.** `required()` and `rules()` (Laravel rules) run on the converted values, with the column labels in the messages; `validateRow(array $data)` adds checks between columns (return `field => message`). With `uniqueBy()`, a key repeated in the file is an error. `using(fn ($value, array $row) => …)` transforms a valid value before saving (e.g. a name into an id).
+
+**Saving.** By default each row is `forceFill()`ed into the model (`find()` looks the record up by `uniqueBy()`); override `save(array $data, ?Model $existing)` to do more. Only the mapped columns are saved, and when a row updates a record its blank cells keep the values the record already has (defaults apply to new records). Saves go through Eloquent, so audited models log each change.
+
+**Errors.** The error report has the rows with errors of the spreadsheet that was sent, with an "Errors" column, to fix and send again (the valid rows are left out, so they are not imported twice).
+
+**Large files.** Rows are read in chunks (`imports.chunk_size`). Files with more than `imports.queue_after_rows` rows are checked and imported by a queued job while the screen shows a progress bar (run a queue worker). Import and export jobs may run for up to an hour (`timeout` 3600, one try): set the queue connection's `retry_after` above that (e.g. 3700), or a long job is picked up again while it is still running. Each import is recorded in the `imports` table (who, when, file, mode and totals), appears in the importer's recent imports, and its result is logged in the audit log. Files are kept on `imports.disk`; `admin-panel:spreadsheets-prune` deletes those older than `imports.keep_files_days`.
+
+**Permission.** `<key>.import` (`importer::permission()` to change it) is declared automatically and added to the module of the same name.
+
+## Table exports
+
+Turn on the Export menu of a table with `exporting()`:
+
+```php
+use BrendonPietro\AdminPanel\Exports\TableExport;
+
+protected function exporting(): ?TableExport
+{
+    return TableExport::make('products.export')        // permission
+        ->title(__('products.title'))                  // PDF title, sheet and file name
+        ->formats(['xlsx', 'csv', 'pdf']);             // default: all three
+}
+```
+
+Declare the permission with the module (`->actions(['export'])`; `import` and `export` have built-in labels). The export has the rows of the current search, filters and sort (`filteredQuery()`), with the visible columns (`exportable(false)` leaves a column out):
+
+- **Excel:** highlighted, frozen header and fitted column widths; money, weight and numbers are real numbers with a number format (money in units with the currency symbol, weight in kg), dates are dates. Columns with `format()` export their text.
+- **CSV:** `;` separator (`exports.csv_delimiter`), UTF-8 with BOM, numbers without symbol or thousands separator in the locale's decimal format, so spreadsheets read them as numbers.
+- **PDF** (Dompdf): header with the logo (a local file in `brand.logo`) or the panel name, the title, date and time, the filters and search in use and who generated it; "Page X of Y" on every page; landscape when there are more than `exports.pdf_landscape_after_columns` columns. PDFs are built in memory, so they are limited to `exports.pdf_max_rows` rows.
+
+Rows are read in chunks (`exports.chunk_size`). Exports with more than `exports.queue_after_rows` rows are written by a queued job with the table's state at that moment; the file downloads by itself when it is ready (if the user is still on the page) and is listed in **My exports** (`admin-panel.exports.index`, each user sees only their own) for `exports.keep_days` days (`admin-panel:spreadsheets-prune`). Every export is logged in the audit log with the table, format, number of rows and filters.
+
+Schedule the pruning in `routes/console.php`:
+
+```php
+Schedule::command('admin-panel:spreadsheets-prune')->daily();
+```
 
 ## Testing
 

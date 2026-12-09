@@ -18,20 +18,24 @@ use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetResponse;
 use BrendonPietro\AdminPanel\Console\CreateUserCommand;
 use BrendonPietro\AdminPanel\Console\MakeSuperAdminCommand;
 use BrendonPietro\AdminPanel\Console\PruneAuditLogCommand;
+use BrendonPietro\AdminPanel\Console\PruneSpreadsheetsCommand;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Http\ErrorPage;
 use BrendonPietro\AdminPanel\Http\Middleware\Authenticate;
 use BrendonPietro\AdminPanel\Http\Middleware\EnsureTwoFactorIsEnabled;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
+use BrendonPietro\AdminPanel\Imports\ImporterRegistry;
 use BrendonPietro\AdminPanel\Livewire\Access\RoleForm;
 use BrendonPietro\AdminPanel\Livewire\Access\RolesTable;
 use BrendonPietro\AdminPanel\Livewire\Access\UserForm;
 use BrendonPietro\AdminPanel\Livewire\Access\UsersTable;
 use BrendonPietro\AdminPanel\Livewire\Audit\AuditLogsTable;
+use BrendonPietro\AdminPanel\Livewire\Imports\ImportWizard;
 use BrendonPietro\AdminPanel\Livewire\Profile\TwoFactorAuthentication;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdatePassword;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdateProfileInformation;
 use BrendonPietro\AdminPanel\Livewire\Settings\SettingsForm;
+use BrendonPietro\AdminPanel\Models\Import;
 use BrendonPietro\AdminPanel\Models\Role;
 use BrendonPietro\AdminPanel\Navigation\Menu;
 use BrendonPietro\AdminPanel\Navigation\MenuGroup;
@@ -78,6 +82,7 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->app->singleton(PermissionRegistry::class);
         $this->app->singleton(AuditRegistry::class);
         $this->app->singleton(SettingsRegistry::class);
+        $this->app->singleton(ImporterRegistry::class);
         $this->app->scoped(Auditor::class);
         $this->app->scoped(SettingsRepository::class);
         $this->app->scoped(PermissionCache::class);
@@ -113,11 +118,12 @@ class AdminPanelServiceProvider extends ServiceProvider
         Livewire::component('admin-panel.access.role-form', RoleForm::class);
         Livewire::component('admin-panel.audit.logs-table', AuditLogsTable::class);
         Livewire::component('admin-panel.settings.form', SettingsForm::class);
+        Livewire::component('admin-panel.imports.wizard', ImportWizard::class);
 
         $this->registerDefaultMenu();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateUserCommand::class, MakeSuperAdminCommand::class, PruneAuditLogCommand::class]);
+            $this->commands([CreateUserCommand::class, MakeSuperAdminCommand::class, PruneAuditLogCommand::class, PruneSpreadsheetsCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/admin-panel.php' => config_path('admin-panel.php'),
@@ -252,6 +258,8 @@ class AdminPanelServiceProvider extends ServiceProvider
                 ->field('description')
                 ->field('is_super_admin', null, 'boolean')
                 ->field('permissions', null, fn (string $permission) => $this->app->make(PermissionRegistry::class)->label($permission));
+            $audit->model(Import::class, 'admin-panel::messages.import')
+                ->title(fn (Import $import) => $import->file_name);
         });
 
         if (config('admin-panel.audit.enabled')) {
