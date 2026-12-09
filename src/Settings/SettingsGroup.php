@@ -63,6 +63,15 @@ class SettingsGroup
         return $this->add($name, 'text', $label);
     }
 
+    /**
+     * A phone number with the forms' phone mask, stored as digits only
+     * ("19999990000"), so it can go straight into tel: or WhatsApp links.
+     */
+    public function phone(string $name, string $label): SettingDefinition
+    {
+        return $this->add($name, 'phone', $label);
+    }
+
     public function number(string $name, string $label): SettingDefinition
     {
         return $this->add($name, 'number', $label);

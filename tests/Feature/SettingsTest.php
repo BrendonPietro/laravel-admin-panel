@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel\Tests\Feature;
 
+use BrendonPietro\AdminPanel\Audit\AuditPresenter;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Livewire\Settings\SettingsForm;
 use BrendonPietro\AdminPanel\Models\AuditLog;
@@ -32,6 +33,7 @@ class SettingsTest extends TestCase
                 $group->boolean('open', 'Open for orders')->default(true);
                 $group->select('channel', 'Main channel', ['whatsapp' => 'WhatsApp', 'email' => 'E-mail'])->default('whatsapp');
                 $group->text('footer', 'Footer')->multiline();
+                $group->phone('phone', 'Phone');
             });
 
             $settings->group('pricing', 'Pricing', function (SettingsGroup $group) {
@@ -135,6 +137,30 @@ class SettingsTest extends TestCase
         $this->assertSame(1, AuditLog::query()->where('event', 'settings_updated')->count());
     }
 
+    public function test_phone_settings_are_stored_as_digits_and_shown_with_the_mask(): void
+    {
+        $this->actingAs($this->editor());
+
+        $component = Livewire::test(SettingsForm::class)
+            ->assertSeeHtml('x-mask:dynamic="AdminPanel.mask(&#039;phone&#039;, $input)" name="values[store][phone]"')
+            ->set('values.store.whatsapp', '1')
+            ->set('values.store.phone', '(19) 9999-999')
+            ->call('save')
+            ->assertHasErrors(['values.store.phone' => 'regex']);
+
+        $component->set('values.store.phone', '(19) 99999-0000')->call('save')->assertHasNoErrors()
+            ->assertSet('values.store.phone', '(19) 99999-0000');
+
+        $this->assertSame('19999990000', settings('store.phone'));
+
+        settings()->set('store.phone', '1933334444');
+        $this->assertSame('1933334444', settings('store.phone'));
+        Livewire::test(SettingsForm::class)->assertSet('values.store.phone', '(19) 3333-4444');
+
+        $changes = app(AuditPresenter::class)->changes(AuditLog::query()->latest('id')->first());
+        $this->assertSame(['(19) 99999-0000', '(19) 3333-4444'], [$changes[0]['before'], $changes[0]['after']]);
+    }
+
     public function test_setting_names_and_types_are_checked(): void
     {
         $group = new SettingsGroup('store', 'Store');
@@ -166,7 +192,8 @@ class SettingsTest extends TestCase
             ->assertSeeInOrder(['Store', 'How the store talks to customers.', 'WhatsApp', 'With area code.', 'Pricing', 'Hourly rate', 'Cities', 'Um item por linha.'])
             ->assertSee('name="values[store][whatsapp]"', false)
             ->assertSee('href="#settings-pricing"', false)
-            ->assertSee('Salvar');
+            ->assertSee('Salvar')
+            ->assertSee('class="ap-settings__actions"', false);
     }
 
     public function test_the_screen_saves_typed_values(): void

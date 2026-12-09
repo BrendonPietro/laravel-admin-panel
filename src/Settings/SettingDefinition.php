@@ -13,7 +13,7 @@ use InvalidArgumentException;
  */
 class SettingDefinition
 {
-    public const TYPES = ['text', 'number', 'boolean', 'money', 'weight', 'date', 'list', 'json', 'select'];
+    public const TYPES = ['text', 'phone', 'number', 'boolean', 'money', 'weight', 'date', 'list', 'json', 'select'];
 
     protected mixed $default = null;
 
@@ -159,6 +159,8 @@ class SettingDefinition
     {
         $base = match ($this->type) {
             'text' => ['nullable', 'string', $this->multiline ? 'max:10000' : 'max:255'],
+            // 10 or 11 digits, typed with or without the mask.
+            'phone' => ['nullable', 'string', 'max:20', 'regex:/^\D*(?:\d\D*){10,11}$/'],
             'number' => ['nullable', 'numeric'],
             'boolean' => ['boolean'],
             'money' => ['nullable', 'integer'],
@@ -183,7 +185,7 @@ class SettingDefinition
         }
 
         return match ($this->type) {
-            'text', 'select' => (string) $stored,
+            'text', 'select', 'phone' => (string) $stored,
             'number' => is_numeric($stored) ? $stored + 0 : null,
             'boolean' => (bool) $stored,
             'money', 'weight' => is_numeric($stored) ? (int) $stored : null,
@@ -208,6 +210,7 @@ class SettingDefinition
 
         return match ($this->type) {
             'text', 'select' => (string) $value,
+            'phone' => preg_replace('/\D/', '', (string) $value) ?: null,
             'number' => is_numeric($value) ? $value + 0 : null,
             'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             'money', 'weight' => (int) $value,
@@ -227,6 +230,7 @@ class SettingDefinition
         return match ($this->type) {
             'boolean' => (bool) $stored,
             'money', 'weight' => is_numeric($stored) ? (int) $stored : null,
+            'phone' => $stored === null ? '' : static::formatPhone((string) $stored),
             'number' => $stored === null ? '' : (string) $stored,
             'list' => implode("\n", (array) ($stored ?? [])),
             'json' => $stored === null ? '' : (string) json_encode($stored, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -252,9 +256,24 @@ class SettingDefinition
             'date' => $column->date()->text(['value' => $stored]),
             'number' => is_numeric($stored) ? $column->number(is_float($stored + 0) ? 2 : 0)->text(['value' => $stored]) : (string) $stored,
             'select' => $this->getOptions()[(string) $stored] ?? (string) $stored,
+            'phone' => static::formatPhone((string) $stored),
             'list' => implode(', ', array_map('strval', (array) $stored)),
             'json' => (string) json_encode($stored, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             default => is_scalar($stored) ? (string) $stored : (string) json_encode($stored),
+        };
+    }
+
+    /**
+     * Digits as the forms' phone mask shows them: (99) 9999-9999 or (99) 99999-9999.
+     */
+    public static function formatPhone(string $digits): string
+    {
+        $digits = preg_replace('/\D/', '', $digits) ?? '';
+
+        return match (strlen($digits)) {
+            10 => sprintf('(%s) %s-%s', substr($digits, 0, 2), substr($digits, 2, 4), substr($digits, 6)),
+            11 => sprintf('(%s) %s-%s', substr($digits, 0, 2), substr($digits, 2, 5), substr($digits, 7)),
+            default => $digits,
         };
     }
 }

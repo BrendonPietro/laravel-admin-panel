@@ -44,6 +44,10 @@
                             <x-admin-panel::textarea :class="$class.($setting->type === 'json' ? ' ap-settings__code' : '')" :name="$name" wire:model="{{ $model }}" :value="$value" :label="$setting->label()" :hint="$hint" :required="$setting->isRequired()" :disabled="! $canEdit" rows="5" autosize wire:key="{{ $model }}" />
                             @break
 
+                        @case('phone')
+                            <x-admin-panel::input :class="$class" :name="$name" mask="phone" wire:model="{{ $model }}" :value="$value" :label="$setting->label()" :hint="$hint" :required="$setting->isRequired()" :disabled="! $canEdit" wire:key="{{ $model }}" />
+                            @break
+
                         @case('text')
                             @if ($setting->isMultiline())
                                 <x-admin-panel::textarea :class="$class" :name="$name" wire:model="{{ $model }}" :value="$value" :label="$setting->label()" :hint="$hint" :required="$setting->isRequired()" :disabled="! $canEdit" rows="3" autosize wire:key="{{ $model }}" />
@@ -77,6 +81,7 @@
     @endforelse
 
     @if ($groups !== [] && $canEdit)
+        {{-- Stays at the bottom of the screen while the form scrolls. --}}
         <div class="ap-settings__actions">
             <x-admin-panel::button type="submit" wire:target="save">{{ __('admin-panel::messages.save') }}</x-admin-panel::button>
         </div>
