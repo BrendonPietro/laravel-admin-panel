@@ -312,7 +312,7 @@ Set `admin-panel.audit.enabled` to `false` (or `ADMIN_PANEL_AUDIT=false`) to tur
 
 ## Settings
 
-Typed key-value settings the app declares in groups, edited on the **Settings** screen (permissions `settings.view` and `settings.edit`), cached and read with `settings()`. Every change goes to the audit log.
+Typed key-value settings the app declares in groups, edited on the **Settings** screen (permissions `settings.view` and `settings.edit`; one section per group, with the Save button in a bar fixed to the bottom of the screen), cached and read with `settings()`. Every change goes to the audit log.
 
 Publish and run the migrations (`settings`) if you haven't yet, then declare the settings in a service provider's `boot()` method:
 
@@ -323,7 +323,7 @@ use BrendonPietro\AdminPanel\Settings\SettingsRegistry;
 
 AdminPanel::settings(function (SettingsRegistry $settings) {
     $settings->group('store', 'settings.store', function (SettingsGroup $group) {
-        $group->text('phone', 'settings.phone')->rules(['required', 'max:20'])->hint('settings.phone_hint');
+        $group->phone('phone', 'settings.phone')->rules(['required'])->hint('settings.phone_hint');
         $group->boolean('open', 'settings.open')->default(true);
         $group->select('channel', 'settings.channel', ['phone' => 'settings.phone', 'email' => 'settings.email']);
     });
@@ -339,10 +339,10 @@ AdminPanel::settings(function (SettingsRegistry $settings) {
 });
 ```
 
-Each group is a section of the screen and the prefix of its keys. Types: `text` (`->multiline()` for a textarea), `number`, `boolean`, `money` (cents), `weight` (grams, `->unit('g')` to show grams), `date`, `list`, `json` and `select`. Each setting takes `->default()`, `->rules()` (added to the type's own validation) and `->hint()`.
+Each group is a section of the screen and the prefix of its keys. Types: `text` (`->multiline()` for a textarea), `phone` (the forms' phone mask; stored as digits only, e.g. `19999990000`), `number`, `boolean`, `money` (cents), `weight` (grams, `->unit('g')` to show grams), `date`, `list`, `json` and `select`. Each setting takes `->default()`, `->rules()` (added to the type's own validation) and `->hint()`.
 
 ```php
-settings('store.phone');                   // '+1 555 0100'
+settings('store.phone');                   // '19999990000' (digits only)
 settings('pricing.hourly_rate');           // 5000 (int, cents)
 settings('pricing.price_review');          // CarbonImmutable or null
 settings('pricing.cities');                // ['Springfield', …]
