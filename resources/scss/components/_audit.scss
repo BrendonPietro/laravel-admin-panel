@@ -106,8 +106,17 @@
     font-size: f.token('font-size-sm');
 }
 
+// Save bar: sticks to the bottom of the screen while the form scrolls.
 .ap-settings__actions {
+    position: sticky;
+    inset-block-end: f.space('4');
+    z-index: f.token('z-sticky');
     display: flex;
     justify-content: flex-end;
     gap: f.space('2');
+    padding: f.space('3') f.space('4');
+    border: 1px solid f.token('border-color');
+    border-radius: f.token('radius-lg');
+    background: f.token('surface');
+    box-shadow: f.token('shadow-lg');
 }
