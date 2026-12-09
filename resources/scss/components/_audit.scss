@@ -1,0 +1,113 @@
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// Audit log entry -------------------------------------------------------------
+
+.ap-audit {
+    display: flex;
+    flex-direction: column;
+    gap: f.token('grid-gap');
+    max-width: 64rem;
+}
+
+.ap-audit__summary {
+    display: grid;
+    gap: f.space('4');
+    margin: 0;
+
+    @include m.up('md') {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    dt {
+        color: f.token('text-muted');
+        font-size: f.token('font-size-sm');
+        font-weight: f.token('font-weight-medium');
+    }
+
+    dd {
+        margin: 0;
+    }
+}
+
+.ap-audit__wide {
+    @include m.up('md') {
+        grid-column: 1 / -1;
+    }
+}
+
+.ap-audit__break {
+    overflow-wrap: anywhere;
+}
+
+.ap-audit__table {
+    overflow-x: auto;
+
+    tbody th[scope='row'] {
+        background: none;
+        color: f.token('text-color');
+        font-size: f.token('font-size-sm');
+        font-weight: f.token('font-weight-medium');
+        white-space: normal;
+    }
+
+    tbody tr:last-child th {
+        border-block-end: 0;
+    }
+
+    td {
+        overflow-wrap: anywhere;
+    }
+}
+
+.ap-audit__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: f.space('1');
+    margin-block-start: f.space('2');
+
+    .ap-badge {
+        gap: f.space('1');
+        white-space: normal;
+    }
+}
+
+// Settings screen -------------------------------------------------------------
+
+.ap-settings {
+    display: flex;
+    flex-direction: column;
+    gap: f.token('grid-gap');
+    max-width: 64rem;
+
+    > .ap-card {
+        scroll-margin-top: f.space('4');
+    }
+}
+
+.ap-settings__nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: f.space('2') f.space('4');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-settings__nav-link {
+    color: f.token('link-color');
+    text-underline-offset: 2px;
+
+    &:focus-visible {
+        @include m.focus-ring;
+    }
+}
+
+.ap-settings__code textarea {
+    font-family: f.token('font-family-mono');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-settings__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: f.space('2');
+}

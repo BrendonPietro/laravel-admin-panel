@@ -1,9 +1,11 @@
 <?php
 
 use BrendonPietro\AdminPanel\Http\Controllers\AccessPageController;
+use BrendonPietro\AdminPanel\Http\Controllers\AuditPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\Auth\AuthPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\DashboardController;
 use BrendonPietro\AdminPanel\Http\Controllers\ProfileController;
+use BrendonPietro\AdminPanel\Http\Controllers\SettingsPageController;
 use BrendonPietro\AdminPanel\Http\Middleware\RedirectIfAuthenticated;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -55,6 +57,17 @@ Route::prefix(config('admin-panel.path'))
                     Route::get('roles/create', 'createRole')->middleware('can:roles.create')->name('roles.create');
                     Route::get('roles/{role}/edit', 'editRole')->middleware('can:roles.update')->name('roles.edit');
                 });
+            }
+
+            if (config('admin-panel.audit.enabled')) {
+                Route::controller(AuditPageController::class)->middleware('can:audit.view')->group(function () {
+                    Route::get('audit', 'index')->name('audit.index');
+                    Route::get('audit/{log}', 'show')->whereNumber('log')->name('audit.show');
+                });
+            }
+
+            if (config('admin-panel.settings.enabled')) {
+                Route::get('settings', SettingsPageController::class)->middleware('can:settings.view')->name('settings');
             }
 
             // Unknown panel URLs: matched after every other route (the app's too),

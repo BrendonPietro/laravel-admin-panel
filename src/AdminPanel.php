@@ -3,12 +3,17 @@
 namespace BrendonPietro\AdminPanel;
 
 use BrendonPietro\AdminPanel\Access\PermissionRegistry;
+use BrendonPietro\AdminPanel\Audit\Auditor;
+use BrendonPietro\AdminPanel\Audit\AuditRegistry;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
+use BrendonPietro\AdminPanel\Models\AuditLog;
 use BrendonPietro\AdminPanel\Navigation\Menu;
+use BrendonPietro\AdminPanel\Settings\SettingsRegistry;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
@@ -22,7 +27,12 @@ class AdminPanel
     /** @var array<int, Closure(Menu): mixed> */
     protected array $menuBuilders = [];
 
-    public function __construct(protected IconRegistry $icons, protected PermissionRegistry $permissions) {}
+    public function __construct(
+        protected IconRegistry $icons,
+        protected PermissionRegistry $permissions,
+        protected AuditRegistry $audits,
+        protected SettingsRegistry $settings,
+    ) {}
 
     /**
      * Registers a sidebar menu builder:
@@ -66,6 +76,75 @@ class AdminPanel
     public function permissionRegistry(): PermissionRegistry
     {
         return $this->permissions;
+    }
+
+    /**
+     * Writes an event of the app to the audit log:
+     *
+     *     AdminPanel::audit('order.confirmed', $order, ['total' => $order->total]);
+     *
+     * Name the event (and the fields of the model) with AdminPanel::auditing().
+     *
+     * @param  array<string, mixed>  $properties  Shown as field / value on the details screen.
+     */
+    public function audit(string $event, ?Model $subject = null, array $properties = []): ?AuditLog
+    {
+        return app(Auditor::class)->record($event, $subject, properties: $properties);
+    }
+
+    /**
+     * Names models, fields and events on the audit screens:
+     *
+     *     AdminPanel::auditing(fn (AuditRegistry $audit) => $audit
+     *         ->model(Order::class, 'orders.title')->field('total', 'orders.total', 'money'));
+     *
+     * @param  Closure(AuditRegistry): mixed  $builder
+     */
+    public function auditing(Closure $builder): static
+    {
+        $this->audits->register($builder);
+
+        return $this;
+    }
+
+    public function auditRegistry(): AuditRegistry
+    {
+        return $this->audits;
+    }
+
+    /**
+     * Runs the callback without writing to the audit log (seeders, imports…).
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    public function withoutAuditing(Closure $callback): mixed
+    {
+        return app(Auditor::class)->withoutAuditing($callback);
+    }
+
+    /**
+     * Declares settings, in groups (one section of the settings screen each):
+     *
+     *     AdminPanel::settings(fn (SettingsRegistry $settings) => $settings
+     *         ->group('store', 'settings.store', fn (SettingsGroup $group) => $group->text('whatsapp', 'settings.whatsapp')));
+     *
+     * Read them with settings('store.whatsapp').
+     *
+     * @param  Closure(SettingsRegistry): mixed  $builder
+     */
+    public function settings(Closure $builder): static
+    {
+        $this->settings->register($builder);
+
+        return $this;
+    }
+
+    public function settingsRegistry(): SettingsRegistry
+    {
+        return $this->settings;
     }
 
     /**

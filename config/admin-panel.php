@@ -71,6 +71,49 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Audit log
+    |--------------------------------------------------------------------------
+    |
+    | Who changed what and when: models with the Auditable trait (users and
+    | roles already have it), sign-in and security events, settings changes
+    | and the app's own events (AdminPanel::audit()). `exclude` lists
+    | attributes never logged, besides each model's $hidden ones. Entries
+    | older than `retention_days` are deleted by `admin-panel:audit-prune`
+    | (null keeps them forever).
+    |
+    */
+
+    'audit' => [
+        'enabled' => env('ADMIN_PANEL_AUDIT', true),
+        'retention_days' => 365,
+        'exclude' => [
+            'password',
+            'remember_token',
+            'two_factor_secret',
+            'two_factor_recovery_codes',
+            'two_factor_confirmed_at',
+            'created_at',
+            'updated_at',
+            'deleted_at',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Settings
+    |--------------------------------------------------------------------------
+    |
+    | The settings screen for the values the app declares with
+    | AdminPanel::settings(). Values are read with settings('group.name').
+    |
+    */
+
+    'settings' => [
+        'enabled' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Brand
     |--------------------------------------------------------------------------
     |

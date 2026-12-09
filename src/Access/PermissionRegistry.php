@@ -80,4 +80,20 @@ class PermissionRegistry
     {
         return in_array($permission, $this->all(), true);
     }
+
+    /**
+     * A readable name for a permission: "View · Orders" (the name itself when not declared).
+     */
+    public function label(string $permission): string
+    {
+        foreach ($this->modules() as $module) {
+            $label = $module->permissions()[$permission] ?? null;
+
+            if ($label !== null) {
+                return $label.' · '.$module->label();
+            }
+        }
+
+        return $permission;
+    }
 }

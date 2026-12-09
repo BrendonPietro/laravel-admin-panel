@@ -4,6 +4,9 @@ namespace BrendonPietro\AdminPanel;
 
 use BrendonPietro\AdminPanel\Access\PermissionCache;
 use BrendonPietro\AdminPanel\Access\PermissionRegistry;
+use BrendonPietro\AdminPanel\Audit\Auditor;
+use BrendonPietro\AdminPanel\Audit\AuditRegistry;
+use BrendonPietro\AdminPanel\Audit\SecurityEvents;
 use BrendonPietro\AdminPanel\Auth\RedirectIfTwoFactorAuthenticatable;
 use BrendonPietro\AdminPanel\Auth\ResetUserPassword;
 use BrendonPietro\AdminPanel\Auth\Responses\FailedTwoFactorLoginResponse;
@@ -14,6 +17,7 @@ use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetLinkResponse;
 use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetResponse;
 use BrendonPietro\AdminPanel\Console\CreateUserCommand;
 use BrendonPietro\AdminPanel\Console\MakeSuperAdminCommand;
+use BrendonPietro\AdminPanel\Console\PruneAuditLogCommand;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Http\ErrorPage;
 use BrendonPietro\AdminPanel\Http\Middleware\Authenticate;
@@ -23,18 +27,24 @@ use BrendonPietro\AdminPanel\Livewire\Access\RoleForm;
 use BrendonPietro\AdminPanel\Livewire\Access\RolesTable;
 use BrendonPietro\AdminPanel\Livewire\Access\UserForm;
 use BrendonPietro\AdminPanel\Livewire\Access\UsersTable;
+use BrendonPietro\AdminPanel\Livewire\Audit\AuditLogsTable;
 use BrendonPietro\AdminPanel\Livewire\Profile\TwoFactorAuthentication;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdatePassword;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdateProfileInformation;
+use BrendonPietro\AdminPanel\Livewire\Settings\SettingsForm;
+use BrendonPietro\AdminPanel\Models\Role;
 use BrendonPietro\AdminPanel\Navigation\Menu;
 use BrendonPietro\AdminPanel\Navigation\MenuGroup;
 use BrendonPietro\AdminPanel\Navigation\MenuItem;
+use BrendonPietro\AdminPanel\Settings\SettingsRegistry;
+use BrendonPietro\AdminPanel\Settings\SettingsRepository;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -66,6 +76,10 @@ class AdminPanelServiceProvider extends ServiceProvider
 
         $this->app->singleton(IconRegistry::class, fn () => new IconRegistry([__DIR__.'/../resources/icons']));
         $this->app->singleton(PermissionRegistry::class);
+        $this->app->singleton(AuditRegistry::class);
+        $this->app->singleton(SettingsRegistry::class);
+        $this->app->scoped(Auditor::class);
+        $this->app->scoped(SettingsRepository::class);
         $this->app->scoped(PermissionCache::class);
         $this->app->singleton(AdminPanel::class);
         $this->app->scoped(Menu::class, fn ($app) => new Menu($app->make(AdminPanel::class)->menuBuilders()));
@@ -83,6 +97,8 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->configureFortify();
         $this->registerAuthentication();
         $this->registerAccess();
+        $this->registerAudit();
+        $this->registerSettings();
         $this->registerErrorPages();
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 
@@ -95,11 +111,13 @@ class AdminPanelServiceProvider extends ServiceProvider
         Livewire::component('admin-panel.access.user-form', UserForm::class);
         Livewire::component('admin-panel.access.roles-table', RolesTable::class);
         Livewire::component('admin-panel.access.role-form', RoleForm::class);
+        Livewire::component('admin-panel.audit.logs-table', AuditLogsTable::class);
+        Livewire::component('admin-panel.settings.form', SettingsForm::class);
 
         $this->registerDefaultMenu();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateUserCommand::class, MakeSuperAdminCommand::class]);
+            $this->commands([CreateUserCommand::class, MakeSuperAdminCommand::class, PruneAuditLogCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/admin-panel.php' => config_path('admin-panel.php'),
@@ -214,6 +232,49 @@ class AdminPanelServiceProvider extends ServiceProvider
     }
 
     /**
+     * Audit log: sign-in events of the panel guard, the audit.view
+     * permission and the names of the package's own models.
+     */
+    protected function registerAudit(): void
+    {
+        Event::subscribe(SecurityEvents::class);
+
+        $panel = $this->app->make(AdminPanel::class);
+
+        $panel->auditing(function (AuditRegistry $audit) {
+            $audit->model(Role::userModel(), 'admin-panel::messages.user')
+                ->field('name')
+                ->field('email')
+                ->field('active', null, 'boolean')
+                ->field('roles');
+            $audit->model(Role::class, 'admin-panel::messages.role')
+                ->field('name')
+                ->field('description')
+                ->field('is_super_admin', null, 'boolean')
+                ->field('permissions', null, fn (string $permission) => $this->app->make(PermissionRegistry::class)->label($permission));
+        });
+
+        if (config('admin-panel.audit.enabled')) {
+            $panel->permissions(fn (PermissionRegistry $permissions) => $permissions
+                ->module('audit', 'admin-panel::messages.audit')->action('view')->sort(1002));
+        }
+    }
+
+    /**
+     * Settings screen permissions: settings.view and settings.edit.
+     */
+    protected function registerSettings(): void
+    {
+        if (config('admin-panel.settings.enabled')) {
+            $this->app->make(AdminPanel::class)->permissions(fn (PermissionRegistry $permissions) => $permissions
+                ->module('settings', 'admin-panel::messages.settings')
+                ->action('view')
+                ->action('edit', 'admin-panel::messages.permission_update')
+                ->sort(1003));
+        }
+    }
+
+    /**
      * 403 and 404 responses of panel URLs use the panel's own pages.
      */
     protected function registerErrorPages(): void
@@ -237,22 +298,40 @@ class AdminPanelServiceProvider extends ServiceProvider
                 );
             }
 
+            $access = [];
+
             if (config('admin-panel.access.enabled')) {
+                $access[] = MenuItem::make('admin-panel::messages.users')
+                    ->route('admin-panel.users.index')
+                    ->activeOn('admin-panel.users.*')
+                    ->icon('users')
+                    ->can('users.view');
+                $access[] = MenuItem::make('admin-panel::messages.roles')
+                    ->route('admin-panel.roles.index')
+                    ->activeOn('admin-panel.roles.*')
+                    ->icon('shield')
+                    ->can('roles.view');
+            }
+
+            if (config('admin-panel.audit.enabled')) {
+                $access[] = MenuItem::make('admin-panel::messages.audit')
+                    ->route('admin-panel.audit.index')
+                    ->activeOn('admin-panel.audit.*')
+                    ->icon('rotate-ccw-clock')
+                    ->can('audit.view');
+            }
+
+            if ($access !== []) {
+                $menu->add(MenuGroup::make('admin-panel::messages.access')->sort(1000)->add(...$access));
+            }
+
+            if (config('admin-panel.settings.enabled')) {
                 $menu->add(
-                    MenuGroup::make('admin-panel::messages.access')
-                        ->sort(1000)
-                        ->add(
-                            MenuItem::make('admin-panel::messages.users')
-                                ->route('admin-panel.users.index')
-                                ->activeOn('admin-panel.users.*')
-                                ->icon('users')
-                                ->can('users.view'),
-                            MenuItem::make('admin-panel::messages.roles')
-                                ->route('admin-panel.roles.index')
-                                ->activeOn('admin-panel.roles.*')
-                                ->icon('shield')
-                                ->can('roles.view'),
-                        ),
+                    MenuItem::make('admin-panel::messages.settings')
+                        ->route('admin-panel.settings')
+                        ->icon('settings')
+                        ->can('settings.view')
+                        ->sort(2000),
                 );
             }
         });
