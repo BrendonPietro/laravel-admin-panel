@@ -353,6 +353,9 @@ abstract class TableComponent extends Component
 
         if ($sort !== null) {
             $this->columnMap()[$sort]->applySort($query, $direction);
+
+            // Ties (e.g. entries of the same second) keep a stable order across pages.
+            $query->orderBy($query->getModel()->getQualifiedKeyName(), $direction);
         }
 
         return $query;

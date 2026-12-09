@@ -21,6 +21,8 @@ class RedirectIfTwoFactorAuthenticatable extends FortifyRedirect
 
         // Only after the right password, so the message doesn't reveal accounts.
         if (! AdminPanel::isActive($user)) {
+            $this->fireFailedEvent($request, $user);
+
             throw ValidationException::withMessages([
                 Fortify::username() => [__('admin-panel::messages.auth_inactive')],
             ]);

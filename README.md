@@ -193,7 +193,7 @@ An own implementation (no third-party permission package), built on Laravel's Ga
 - what each user may do is **cached**, and the cache is refreshed whenever a role, its permissions or a user's roles change;
 - **Users** and **Roles** screens (menu group "Access"), with a permission matrix per role.
 
-Publish and run the migrations (`roles`, `permissions`, `permission_role`, `role_user`) if you haven't yet:
+Publish and run the migrations (`roles`, `permissions`, `permission_role`, `role_user`, plus `audit_logs` and `settings` for the audit log and settings) if you haven't yet:
 
 ```bash
 php artisan vendor:publish --tag=admin-panel-migrations
@@ -231,7 +231,7 @@ MenuItem::make('orders.title')->route('orders.index')->can('orders.view');
 @can('orders.export') … @endcan
 ```
 
-The package declares `users.*` and `roles.*` for its own screens. Abilities that are not declared are left to the app's own Gates and policies, except for super admins, who pass every check.
+The package declares `users.*`, `roles.*`, `audit.view`, `settings.view` and `settings.edit` for its own screens. Abilities that are not declared are left to the app's own Gates and policies, except for super admins, who pass every check.
 
 ### Super admins
 
@@ -245,6 +245,112 @@ php artisan admin-panel:super-admin ada@example.com
 To keep the panel manageable, only super admins can give or edit super admin roles and edit super admins, users can't deactivate or delete themselves, and the last active super admin can't lose the role or be deactivated.
 
 Set `admin-panel.access.enabled` to `false` to leave out the Users and Roles screens (roles and permissions keep working).
+
+## Audit log
+
+Who changed what and when, with the values before and after. The **Audit** screen (menu group "Access", permission `audit.view`) lists every entry, newest first, with filters by user, record type, event and period, and a details page that shows the changes field by field.
+
+Publish and run the migrations (`audit_logs`) if you haven't yet:
+
+```bash
+php artisan vendor:publish --tag=admin-panel-migrations
+php artisan migrate
+```
+
+What goes in:
+
+- **model changes**: created, updated (only the fields that changed), deleted and, with soft deletes, restored, for models with the `Auditable` trait. Users and roles already have it;
+- **relation changes**: a user's roles and a role's permissions, shown as added and removed;
+- **security events** of the panel guard: sign-in, failed sign-in (with the e-mail used and the reason, never the password), sign-out, password change, two-factor authentication turned on or off, new recovery codes, user deactivated or reactivated;
+- **settings changes** (see Settings);
+- **the app's own events**, with `AdminPanel::audit()`.
+
+Each entry keeps who did it (the signed-in user; "System" for commands and jobs; "Not signed in" for visitors, such as failed sign-ins), when, the IP address, the browser and the URL. The user's name and the record's title are kept too, so entries still read well after they are deleted.
+
+```php
+use BrendonPietro\AdminPanel\Audit\Auditable;
+
+class Order extends Model
+{
+    use Auditable;
+
+    // Never logged, besides admin-panel.audit.exclude and the model's $hidden attributes.
+    protected array $auditExclude = ['internal_notes'];
+}
+```
+
+Passwords, remember tokens, two-factor secrets and recovery codes are never logged (`admin-panel.audit.exclude`), and neither are the model's `$hidden` attributes.
+
+Name models, fields, formats and events for the audit screens:
+
+```php
+use BrendonPietro\AdminPanel\Audit\AuditRegistry;
+use BrendonPietro\AdminPanel\Facades\AdminPanel;
+
+AdminPanel::auditing(function (AuditRegistry $audit) {
+    $audit->model(Order::class, 'orders.title')                 // label: plain text or a translation key
+        ->title(fn (Order $order) => '#'.$order->number)        // record title (default: name, title or email)
+        ->field('total', 'orders.total', 'money')               // cents shown as money
+        ->field('weight', 'orders.weight', 'weight')            // grams shown as kg
+        ->field('status', 'orders.status', fn ($value) => __("orders.status_{$value}"));
+
+    $audit->event('order.confirmed', 'orders.confirmed');
+});
+
+AdminPanel::audit('order.confirmed', $order, ['total' => $order->total]);
+```
+
+Formats: `money`, `weight`, `number`, `boolean`, `date`, `datetime` or a closure. Run work without logging (seeders, imports) inside `AdminPanel::withoutAuditing(fn () => …)`.
+
+Entries older than `admin-panel.audit.retention_days` (365 by default; `null` keeps them forever) are deleted by a command. Schedule it in `routes/console.php`:
+
+```php
+Schedule::command('admin-panel:audit-prune')->daily();
+```
+
+Set `admin-panel.audit.enabled` to `false` (or `ADMIN_PANEL_AUDIT=false`) to turn the audit log off.
+
+## Settings
+
+Typed key-value settings the app declares in groups, edited on the **Settings** screen (permissions `settings.view` and `settings.edit`; one section per group, with the Save button in a bar fixed to the bottom of the screen), cached and read with `settings()`. Every change goes to the audit log.
+
+Publish and run the migrations (`settings`) if you haven't yet, then declare the settings in a service provider's `boot()` method:
+
+```php
+use BrendonPietro\AdminPanel\Facades\AdminPanel;
+use BrendonPietro\AdminPanel\Settings\SettingsGroup;
+use BrendonPietro\AdminPanel\Settings\SettingsRegistry;
+
+AdminPanel::settings(function (SettingsRegistry $settings) {
+    $settings->group('store', 'settings.store', function (SettingsGroup $group) {
+        $group->phone('phone', 'settings.phone')->rules(['required'])->hint('settings.phone_hint');
+        $group->boolean('open', 'settings.open')->default(true);
+        $group->select('channel', 'settings.channel', ['phone' => 'settings.phone', 'email' => 'settings.email']);
+    });
+
+    $settings->group('pricing', 'settings.pricing', function (SettingsGroup $group) {
+        $group->money('hourly_rate', 'settings.hourly_rate')->default(5000);   // cents
+        $group->weight('max_weight', 'settings.max_weight')->default(10000);   // grams
+        $group->number('margin', 'settings.margin')->default(1.5);
+        $group->date('price_review', 'settings.price_review');
+        $group->list('cities', 'settings.cities');                              // one per line on the screen
+        $group->json('extra', 'settings.extra');
+    });
+});
+```
+
+Each group is a section of the screen and the prefix of its keys. Types: `text` (`->multiline()` for a textarea), `phone` (the forms' phone mask; stored as digits only, e.g. `19999990000`), `number`, `boolean`, `money` (cents), `weight` (grams, `->unit('g')` to show grams), `date`, `list`, `json` and `select`. Each setting takes `->default()`, `->rules()` (added to the type's own validation) and `->hint()`.
+
+```php
+settings('store.phone');                   // '19999990000' (digits only)
+settings('pricing.hourly_rate');           // 5000 (int, cents)
+settings('pricing.price_review');          // CarbonImmutable or null
+settings('pricing.cities');                // ['Springfield', …]
+settings()->set('store.open', false);      // saved, cached and logged
+settings()->setMany([...]);                // one audit log entry for all the changes
+```
+
+Values are cached in one cache entry, refreshed on every write; call `settings()->flush()` after changing the `settings` table directly. Set `admin-panel.settings.enabled` to `false` to leave out the Settings screen.
 
 ## Sidebar menu
 

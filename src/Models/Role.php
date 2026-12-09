@@ -3,6 +3,8 @@
 namespace BrendonPietro\AdminPanel\Models;
 
 use BrendonPietro\AdminPanel\Access\PermissionCache;
+use BrendonPietro\AdminPanel\Audit\Auditable;
+use BrendonPietro\AdminPanel\Audit\Auditor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
@@ -17,6 +19,8 @@ use Illuminate\Support\Collection;
  */
 class Role extends Model
 {
+    use Auditable;
+
     protected $fillable = ['name', 'description', 'is_super_admin'];
 
     protected function casts(): array
@@ -59,10 +63,18 @@ class Role extends Model
         $existing = Permission::query()->whereIn('name', $names)->pluck('id', 'name');
 
         $ids = $names->map(fn (string $name) => $existing[$name] ?? Permission::query()->create(['name' => $name])->id);
+        $before = $this->permissions()->pluck('name')->sort()->values()->all();
 
         $this->permissions()->sync($ids->all());
+        $this->unsetRelation('permissions');
 
         app(PermissionCache::class)->flush();
+
+        $after = $names->sort()->values()->all();
+
+        if ($before !== $after) {
+            app(Auditor::class)->record('updated', $this, ['permissions' => $before], ['permissions' => $after]);
+        }
     }
 
     /**

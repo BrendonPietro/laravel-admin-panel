@@ -33,7 +33,7 @@ class PermissionsTest extends TestCase
         $this->app->setLocale('pt_BR');
         $modules = AdminPanel::permissionRegistry()->modules();
 
-        $this->assertSame(['orders', 'users', 'roles'], array_keys($modules));
+        $this->assertSame(['orders', 'users', 'roles', 'audit', 'settings'], array_keys($modules));
         $this->assertSame([
             'orders.view' => 'Ver',
             'orders.create' => 'Criar',

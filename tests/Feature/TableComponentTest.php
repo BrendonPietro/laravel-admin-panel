@@ -123,7 +123,8 @@ class TableComponentTest extends TestCase
 
         // Relation column with a custom sort; then back to the default keeps the URL clean.
         $component->call('sortUsing', 'category.name:desc');
-        $this->assertSame(['Carrot cake', 'Apple pie', 'Baguette'], $this->names($component));
+        // Ties (same category) follow the key, in the same direction.
+        $this->assertSame(['Apple pie', 'Carrot cake', 'Baguette'], $this->names($component));
 
         $component->call('sortUsing', 'name:asc')->assertSet('sort', '')->assertSet('direction', '');
     }
