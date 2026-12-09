@@ -18,6 +18,7 @@ use BrendonPietro\AdminPanel\Auth\Responses\PasswordResetResponse;
 use BrendonPietro\AdminPanel\Console\CreateUserCommand;
 use BrendonPietro\AdminPanel\Console\MakeSuperAdminCommand;
 use BrendonPietro\AdminPanel\Console\PruneAuditLogCommand;
+use BrendonPietro\AdminPanel\Console\PruneSpreadsheetsCommand;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Http\ErrorPage;
 use BrendonPietro\AdminPanel\Http\Middleware\Authenticate;
@@ -122,7 +123,7 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->registerDefaultMenu();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([CreateUserCommand::class, MakeSuperAdminCommand::class, PruneAuditLogCommand::class]);
+            $this->commands([CreateUserCommand::class, MakeSuperAdminCommand::class, PruneAuditLogCommand::class, PruneSpreadsheetsCommand::class]);
 
             $this->publishes([
                 __DIR__.'/../config/admin-panel.php' => config_path('admin-panel.php'),

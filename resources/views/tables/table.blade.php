@@ -7,7 +7,7 @@
     $filterMap = collect($filterList)->keyBy('name');
 @endphp
 
-<div class="ap-table-card" id="{{ $tableId }}" x-data="{ filtersOpen: @js($activeFilters !== []) }">
+<div class="ap-table-card" id="{{ $tableId }}" x-data="{ filtersOpen: @js($activeFilters !== []) }" @if ($exportsPending) wire:poll.3s="checkExports" @endif>
     {{-- Toolbar: search, filters, columns, header actions --}}
     <div class="ap-table-toolbar">
         @if ($searchable)
@@ -74,6 +74,38 @@
                         <button type="button" class="ap-btn ap-btn--ghost ap-btn--sm" wire:click="resetColumns">
                             {{ __('admin-panel::messages.table_reset_columns') }}
                         </button>
+                    </div>
+                </div>
+            @endif
+
+            @if ($exportFormats !== [])
+                <div class="ap-popover" x-data="{ open: false }" x-on:keydown.escape.stop="open = false; $refs.button.focus()" x-on:click.outside="open = false">
+                    <button
+                        type="button"
+                        class="ap-btn ap-btn--outline"
+                        x-ref="button"
+                        x-on:click="open = ! open"
+                        x-bind:aria-expanded="open.toString()"
+                        aria-controls="{{ $tableId }}-export"
+                        wire:loading.attr="aria-busy"
+                        wire:target="export"
+                    >
+                        <x-admin-panel::icon name="download" size="sm" wire:loading.remove wire:target="export" />
+                        <x-admin-panel::spinner size="sm" decorative wire:loading wire:target="export" />
+                        {{ __('admin-panel::messages.export') }}
+                        @if ($exportsPending)
+                            <span class="ap-table-count" title="{{ __('admin-panel::messages.export_in_progress') }}">…</span>
+                        @endif
+                    </button>
+                    <div class="ap-popover__panel ap-table-export" id="{{ $tableId }}-export" x-show="open" x-cloak x-transition.opacity>
+                        <p class="ap-table-export__hint">{{ __('admin-panel::messages.export_hint') }}</p>
+                        @foreach ($exportFormats as $format)
+                            <button type="button" class="ap-table-export__option" wire:click="export(@js($format))" x-on:click="open = false" wire:loading.attr="disabled" wire:target="export">
+                                <x-admin-panel::icon :name="$format === 'pdf' ? 'file-text' : 'file-spreadsheet'" size="sm" />
+                                <span>{{ __('admin-panel::messages.export_format_'.$format) }}</span>
+                            </button>
+                        @endforeach
+                        <a href="{{ route('admin-panel.exports.index') }}" class="ap-table-export__link">{{ __('admin-panel::messages.export_my_exports') }}</a>
                     </div>
                 </div>
             @endif

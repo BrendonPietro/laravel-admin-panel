@@ -2,16 +2,28 @@
 
 namespace BrendonPietro\AdminPanel\Tables;
 
+use BrendonPietro\AdminPanel\Audit\Auditor;
+use BrendonPietro\AdminPanel\Exports\TableExport;
+use BrendonPietro\AdminPanel\Exports\TableExportWriter;
+use BrendonPietro\AdminPanel\Facades\AdminPanel;
+use BrendonPietro\AdminPanel\Jobs\GenerateExport;
 use BrendonPietro\AdminPanel\Livewire\Concerns\InteractsWithFeedback;
+use BrendonPietro\AdminPanel\Models\Export;
 use BrendonPietro\AdminPanel\Tables\Filters\Filter;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
+use LogicException;
 
 /**
  * Livewire data table: search, filters, sorting, pagination, row and bulk
@@ -66,6 +78,10 @@ abstract class TableComponent extends Component
 
     /** @var list<string> */
     public array $hiddenColumns = [];
+
+    /** @var list<int> Exports of this user being written in the queue. */
+    #[Locked]
+    public array $pendingExports = [];
 
     /** Column sorted when the user has not chosen one. */
     protected ?string $defaultSort = null;
@@ -130,6 +146,14 @@ abstract class TableComponent extends Component
     /**
      * Accessible name of the table (a visually hidden caption).
      */
+    /**
+     * Turns on the Export menu (Excel, CSV, PDF): return TableExport::make('products.export').
+     */
+    protected function exporting(): ?TableExport
+    {
+        return null;
+    }
+
     protected function label(): ?string
     {
         return null;
@@ -325,6 +349,244 @@ abstract class TableComponent extends Component
         $this->clearSelection();
     }
 
+    // Export --------------------------------------------------------------------------
+
+    /**
+     * Downloads the rows of the current search, filters and sort, with the
+     * visible columns. Large exports go to the queue; the file downloads
+     * when it is ready (see checkExports()).
+     */
+    public function export(string $format): mixed
+    {
+        $options = $this->exportOptionsFor($format);
+        $total = $this->exportQuery()->count();
+
+        if ($total === 0) {
+            $this->toast('warning', __('admin-panel::messages.export_empty'));
+
+            return null;
+        }
+
+        $pdfLimit = (int) config('admin-panel.exports.pdf_max_rows', 2000);
+
+        if ($format === 'pdf' && $total > $pdfLimit) {
+            $this->toast('error', __('admin-panel::messages.export_pdf_too_many', ['max' => number_format($pdfLimit, 0, '', (string) __('admin-panel::messages.thousands_separator'))]));
+
+            return null;
+        }
+
+        $user = AdminPanel::user();
+
+        if ($total > (int) config('admin-panel.exports.queue_after_rows', 1000)) {
+            $export = Export::query()->create([
+                'user_id' => $user?->getAuthIdentifier() === null ? null : (string) $user->getAuthIdentifier(),
+                'user_name' => $this->exportUserName(),
+                'title' => mb_substr($this->exportTitle($options), 0, 255),
+                'format' => $format,
+                'file_name' => $this->exportFileName($options, $format),
+                'disk' => (string) config('admin-panel.exports.disk', 'local'),
+                'status' => Export::PENDING,
+                'total_rows' => $total,
+            ]);
+
+            app(Dispatcher::class)->dispatch(new GenerateExport($export, static::class, $this->exportState()));
+
+            $this->pendingExports[] = $export->id;
+            $this->toast('info', __('admin-panel::messages.export_queued'));
+
+            return null;
+        }
+
+        $path = (string) tempnam(sys_get_temp_dir(), 'ap-export');
+        $writer = $this->exportWriter($options);
+        $rows = $writer->write($format, $path);
+        $this->auditExport($writer, $format, $rows);
+
+        return response()->download($path, $this->exportFileName($options, $format))->deleteFileAfterSend();
+    }
+
+    /**
+     * Polled while exports run in the queue: downloads the one that is ready.
+     */
+    public function checkExports(): mixed
+    {
+        if ($this->pendingExports === []) {
+            return null;
+        }
+
+        $user = AdminPanel::user();
+        $exports = Export::query()
+            ->whereKey($this->pendingExports)
+            ->where('user_id', $user ? (string) $user->getAuthIdentifier() : null)
+            ->get();
+
+        $this->pendingExports = array_values($exports->filter(fn (Export $export) => $export->isRunning())->modelKeys());
+
+        foreach ($exports as $export) {
+            if ($export->status === Export::FAILED) {
+                $this->toast('error', $export->message ?? __('admin-panel::messages.export_failed'));
+            }
+        }
+
+        $ready = $exports->first(fn (Export $export) => $export->status === Export::COMPLETED);
+
+        if ($ready !== null) {
+            $this->toast('success', __('admin-panel::messages.export_ready', ['name' => $ready->file_name]));
+            $this->redirect(route('admin-panel.exports.download', $ready));
+        }
+
+        return null;
+    }
+
+    /**
+     * Writes a queued export (called by the GenerateExport job).
+     */
+    protected function generateQueuedExport(Export $export): void
+    {
+        $options = $this->exporting() ?? throw new LogicException(static::class.' has no exporting() options.');
+        $path = (string) tempnam(sys_get_temp_dir(), 'ap-export');
+
+        try {
+            $writer = $this->exportWriter($options);
+            $rows = $writer->write($export->format, $path);
+
+            $stored = trim((string) config('admin-panel.exports.directory', 'admin-panel/exports'), '/').'/'.Str::uuid().'/'.$export->file_name;
+            $stream = fopen($path, 'r');
+            Storage::disk($export->disk)->put($stored, $stream);
+
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        } finally {
+            @unlink($path);
+        }
+
+        $export->forceFill([
+            'status' => Export::COMPLETED,
+            'path' => $stored,
+            'total_rows' => $rows,
+            'finished_at' => now(),
+        ])->save();
+
+        $this->auditExport($writer, $export->format, $rows);
+    }
+
+    /**
+     * The filtered query in a stable order, read in chunks by exports.
+     */
+    protected function exportQuery(): Builder
+    {
+        $query = $this->filteredQuery();
+
+        if (empty($query->getQuery()->orders)) {
+            $query->orderBy($query->getModel()->getQualifiedKeyName());
+        }
+
+        return $query;
+    }
+
+    protected function exportWriter(TableExport $options): TableExportWriter
+    {
+        return new TableExportWriter(
+            title: $this->exportTitle($options),
+            columns: array_values(array_filter($this->visibleColumns(), fn (Column $column) => $column->isExportable())),
+            records: $this->exportQuery()->lazy(max(1, (int) config('admin-panel.exports.chunk_size', 500))),
+            criteria: $this->exportCriteria(),
+            generatedBy: $this->exportUserName(),
+            generatedAt: now(),
+            landscapeAfter: $options->getLandscapeAfter(),
+        );
+    }
+
+    /**
+     * The search and filters in use, as text ("Status: Active").
+     *
+     * @return list<string>
+     */
+    protected function exportCriteria(): array
+    {
+        $criteria = [];
+        $term = $this->searchTerm();
+
+        if ($term !== '') {
+            $criteria[] = (string) __('admin-panel::messages.export_criteria_search', ['term' => $term]);
+        }
+
+        foreach ($this->activeFilterValues() as $name => $value) {
+            $filter = $this->filterMap()[$name];
+            $criteria[] = $filter->label().': '.$filter->describe($value);
+        }
+
+        return $criteria;
+    }
+
+    /**
+     * @return list<string> formats the signed-in user can export
+     */
+    protected function exportFormats(): array
+    {
+        $options = $this->exporting();
+
+        return $options !== null && Gate::allows($options->permission()) ? $options->getFormats() : [];
+    }
+
+    private function exportOptionsFor(string $format): TableExport
+    {
+        $options = $this->exporting();
+
+        abort_if($options === null || ! in_array($format, $options->getFormats(), true), 404);
+
+        Gate::authorize($options->permission());
+
+        return $options;
+    }
+
+    private function exportTitle(TableExport $options): string
+    {
+        return $options->getTitle() ?? $this->label() ?? (string) __('admin-panel::messages.export_default_title');
+    }
+
+    private function exportFileName(TableExport $options, string $format): string
+    {
+        $name = Str::slug($options->getFileName() ?? $this->exportTitle($options)) ?: 'export';
+
+        return $name.'-'.now()->format('Y-m-d-His').'.'.$format;
+    }
+
+    private function exportUserName(): ?string
+    {
+        $user = AdminPanel::user();
+
+        return $user ? ($user->name ?? $user->email ?? null) : null;
+    }
+
+    /**
+     * The table's state for the queued export (search, filters, sort, columns and any public property of the table).
+     *
+     * @return array<string, mixed>
+     */
+    private function exportState(): array
+    {
+        return array_diff_key($this->all(), array_flip(['selected', 'selectsAllMatching', 'pendingExports', 'paginators']));
+    }
+
+    private function auditExport(TableExportWriter $writer, string $format, int $rows): void
+    {
+        // The "Record" column of the audit list: "Products · PDF · 14 rows".
+        $label = trans_choice('admin-panel::messages.export_audit_label', $rows, [
+            'table' => $writer->title,
+            'format' => (string) __('admin-panel::messages.export_format_short_'.$format),
+            'count' => Number::format($rows, locale: app()->getLocale()),
+        ]);
+
+        app(Auditor::class)->record('exported', properties: array_filter([
+            'table' => $writer->title,
+            'format' => (string) __('admin-panel::messages.export_format_'.$format),
+            'rows' => $rows,
+            'criteria' => $writer->criteria === [] ? null : implode(' · ', $writer->criteria),
+        ], fn ($value) => $value !== null), label: $label);
+    }
+
     // Query -------------------------------------------------------------------------
 
     /**
@@ -458,6 +720,8 @@ abstract class TableComponent extends Component
             'emptyTitle' => $this->emptyStateTitle(),
             'emptyDescription' => $this->emptyStateDescription(),
             'emptyIcon' => $this->emptyStateIcon(),
+            'exportFormats' => $this->exportFormats(),
+            'exportsPending' => $this->pendingExports !== [],
             'recordKey' => fn ($record) => $this->recordKey($record),
         ]);
     }

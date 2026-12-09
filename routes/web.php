@@ -4,6 +4,7 @@ use BrendonPietro\AdminPanel\Http\Controllers\AccessPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\AuditPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\Auth\AuthPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\DashboardController;
+use BrendonPietro\AdminPanel\Http\Controllers\ExportController;
 use BrendonPietro\AdminPanel\Http\Controllers\ImportController;
 use BrendonPietro\AdminPanel\Http\Controllers\ProfileController;
 use BrendonPietro\AdminPanel\Http\Controllers\SettingsPageController;
@@ -76,6 +77,12 @@ Route::prefix(config('admin-panel.path'))
                 Route::get('import/{importer}', 'show')->name('imports.show');
                 Route::get('import/{importer}/template', 'template')->name('imports.template');
                 Route::get('imports/{import}/errors', 'errors')->whereNumber('import')->name('imports.errors');
+            });
+
+            // The signed-in user's queued table exports.
+            Route::controller(ExportController::class)->group(function () {
+                Route::get('exports', 'index')->name('exports.index');
+                Route::get('exports/{export}/download', 'download')->whereNumber('export')->name('exports.download');
             });
 
             // Unknown panel URLs: matched after every other route (the app's too),

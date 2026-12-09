@@ -43,6 +43,8 @@ final class Column
 
     private bool $hiddenByDefault = false;
 
+    private bool $exportable = true;
+
     private string $align = 'start';
 
     private string $type = 'text';
@@ -204,6 +206,21 @@ final class Column
         return $this;
     }
 
+    /**
+     * Whether the column goes to Excel, CSV and PDF exports (when visible).
+     */
+    public function exportable(bool $exportable = true): self
+    {
+        $this->exportable = $exportable;
+
+        return $this;
+    }
+
+    public function isExportable(): bool
+    {
+        return $this->exportable;
+    }
+
     public function alignEnd(): self
     {
         $this->align = 'end';
@@ -253,6 +270,107 @@ final class Column
     public function type(): string
     {
         return $this->type;
+    }
+
+    // Exports ---------------------------------------------------------------------
+
+    /**
+     * The value for an Excel cell: numbers and dates as real numbers and
+     * dates (money in units, weight in kg), everything else as the text shown.
+     */
+    public function spreadsheetValue(mixed $record): mixed
+    {
+        if ($this->formatter !== null) {
+            return $this->text($record);
+        }
+
+        $value = $this->getValue($record);
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return match ($this->type) {
+            'money' => is_numeric($value) ? (float) $value / (10 ** $this->moneyDecimals()) : $this->text($record),
+            'weight' => is_numeric($value) ? ($this->options['unit'] === 'g' ? (int) $value : (float) $value / 1000) : $this->text($record),
+            'number' => is_numeric($value) ? $value + 0 : $this->text($record),
+            'date', 'datetime' => $value instanceof DateTimeInterface ? $value : Carbon::parse((string) $value),
+            default => $this->text($record),
+        };
+    }
+
+    /**
+     * The Excel number format of the column's cells, or null for text.
+     */
+    public function spreadsheetFormat(): ?string
+    {
+        if ($this->formatter !== null) {
+            return null;
+        }
+
+        return match ($this->type) {
+            'money' => $this->excelNumberFormat($this->moneyDecimals(), $this->options['symbol'] ?? config('admin-panel.forms.currency.symbol'), true),
+            'weight' => $this->options['unit'] === 'g' ? '#,##0" g"' : '#,##0.000" kg"',
+            'number' => $this->excelNumberFormat((int) $this->options['decimals']),
+            'date' => self::excelDateFormat((string) ($this->options['format'] ?? __('admin-panel::messages.date_format'))),
+            'datetime' => self::excelDateFormat((string) ($this->options['format'] ?? __('admin-panel::messages.datetime_format'))),
+            default => null,
+        };
+    }
+
+    /**
+     * The value for a CSV cell: numbers without symbol or thousands
+     * separator (so spreadsheets read them as numbers), the rest as shown.
+     */
+    public function csvValue(mixed $record): string
+    {
+        $value = $this->spreadsheetValue($record);
+
+        if (is_int($value) || is_float($value)) {
+            $decimals = match ($this->type) {
+                'money' => $this->moneyDecimals(),
+                'weight' => $this->options['unit'] === 'g' ? 0 : 3,
+                default => (int) ($this->options['decimals'] ?? 0),
+            };
+
+            $text = number_format((float) $value, $decimals, (string) __('admin-panel::messages.decimal_separator'), '');
+
+            // 1,500 kg → 1,5
+            return $this->type === 'weight' && $decimals > 0 ? rtrim(rtrim($text, '0'), (string) __('admin-panel::messages.decimal_separator')) : $text;
+        }
+
+        return $this->text($record);
+    }
+
+    private function moneyDecimals(): int
+    {
+        return $this->options['decimals'] ?? (int) config('admin-panel.forms.currency.decimals', 2);
+    }
+
+    private function excelNumberFormat(int $decimals, ?string $symbol = null, bool $money = false): string
+    {
+        $format = '#,##0'.($decimals > 0 ? '.'.str_repeat('0', $decimals) : '');
+
+        if ($money && $symbol) {
+            $format = '"'.str_replace('"', '', $symbol).' "'.$format;
+        }
+
+        return $format;
+    }
+
+    /**
+     * A PHP date format as an Excel one: d/m/Y H:i → dd/mm/yyyy hh:mm.
+     */
+    private static function excelDateFormat(string $format): string
+    {
+        $map = ['d' => 'dd', 'j' => 'd', 'm' => 'mm', 'n' => 'm', 'Y' => 'yyyy', 'y' => 'yy', 'H' => 'hh', 'G' => 'h', 'h' => 'hh', 'g' => 'h', 'i' => 'mm', 's' => 'ss', 'A' => 'AM/PM', 'a' => 'am/pm'];
+        $excel = '';
+
+        foreach (str_split($format) as $char) {
+            $excel .= $map[$char] ?? (ctype_alpha($char) ? '' : $char);
+        }
+
+        return trim($excel) !== '' ? trim($excel) : 'dd/mm/yyyy';
     }
 
     // Query -----------------------------------------------------------------------
