@@ -297,6 +297,28 @@ class DashboardWidgetsTest extends TestCase
         $this->assertStringContainsString('ap-chart--sparkline', (new SalesStatWithSparkline)->placeholder()->render());
     }
 
+    public function test_the_skeleton_carries_the_error_state_for_a_failed_lazy_request(): void
+    {
+        foreach ([new SalesStat, new TeamList, new SalesChart] as $widget) {
+            $html = $widget->placeholder()->render();
+
+            $this->assertMatchesRegularExpression('/<template data-ap-widget-failed>.*role="alert".*<\/template>/s', $html);
+            $this->assertStringContainsString('Couldn’t load this', $html);
+            $this->assertStringContainsString('Try again', $html);
+            // Its button repeats the lazy load (the script), not a Livewire $refresh.
+            $this->assertStringContainsString('data-ap-widget-retry', $html);
+            $this->assertStringNotContainsString('wire:click', $html);
+        }
+
+        // A widget that loaded and failed on the server retries with $refresh.
+        AdminPanel::widgets(BrokenList::class);
+        Exceptions::fake();
+
+        Livewire::actingAs($this->staff())->test(BrokenList::class)
+            ->assertSeeHtml('wire:click="$refresh"')
+            ->assertDontSeeHtml('data-ap-widget-retry');
+    }
+
     public function test_titles_are_translation_keys(): void
     {
         $this->assertSame('Sales this month', SalesStat::title());
@@ -305,5 +327,15 @@ class DashboardWidgetsTest extends TestCase
 
         $this->assertSame('Vendas do mês', SalesStat::title());
         $this->assertStringContainsString('Vendas do mês', (new SalesStat)->placeholder()->render());
+    }
+
+    public function test_the_panel_has_its_own_expired_session_notice(): void
+    {
+        App::setLocale('pt_BR');
+
+        $this->actingAs($this->staff())->get('/admin')->assertOk()
+            ->assertSee("x-data=\"apModal('admin-panel-session-expired'", false)
+            ->assertSee('Sua sessão expirou')
+            ->assertSee('Recarregar a página');
     }
 }

@@ -49,6 +49,11 @@
             <x-admin-panel::skeleton shape="rect" width="100%" class="ap-chart-skeleton" />
     @endswitch
 
+    {{-- Shown by the panel's script if the request loading the widget fails (resources/js/widgets.js). --}}
+    <template data-ap-widget-failed>
+        @include('admin-panel::dashboard.partials.failed', ['lazy' => true])
+    </template>
+
     @if ($viewAllUrl ?? null)
         <x-slot:footer>
             <span class="ap-widget__view-all" aria-hidden="true"><span class="ap-skeleton ap-widget__skeleton-text" style="width: 5rem"></span></span>

@@ -15,6 +15,9 @@ return [
     'dashboard_empty_permissions' => 'Ainda não há indicadores para o seu perfil. Use o menu para chegar a cada área.',
 
     // Widgets do dashboard
+    'session_expired_title' => 'Sua sessão expirou',
+    'session_expired_text' => 'Por segurança, recarregue a página para continuar. Se você estava preenchendo algo, copie antes de recarregar.',
+    'session_expired_reload' => 'Recarregar a página',
     'widget_failed_title' => 'Não foi possível carregar',
     'widget_failed_text' => 'Algo deu errado ao buscar estes dados. Tente de novo em instantes.',
     'widget_retry' => 'Tentar de novo',

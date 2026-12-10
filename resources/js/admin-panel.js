@@ -16,6 +16,11 @@
  *     AdminPanel.openModal('name') / AdminPanel.closeModal('name')
  *     AdminPanel.masks.plate = 'aaa-9*99'               // custom mask, then <x-admin-panel::input mask="plate">
  *
+ * Failed Livewire requests: a dashboard widget that fails to load shows its
+ * error state (with "Try again"); an expired session (HTTP 419) opens the
+ * panel's notice (modal "admin-panel-session-expired") instead of Livewire's
+ * native confirm. See widgets.js.
+ *
  * Browser events (also what Livewire's $this->dispatch() sends):
  *     toast           { type, message, title?, duration? }
  *     confirm-action  { title?, message?, confirmText?, cancelText?, variant?, livewire?: { id, method, params } }
@@ -24,6 +29,7 @@
  */
 
 import { mask, masks, registerFormComponents } from './forms.js';
+import { registerLivewireErrorHandling, retryWidget } from './widgets.js';
 
 const TOAST_TYPES = ['success', 'error', 'warning', 'info'];
 
@@ -275,6 +281,29 @@ if (window.Alpine) {
 } else {
     document.addEventListener('alpine:init', () => registerComponents(window.Alpine));
 }
+
+// Failed Livewire requests ------------------------------------------------------
+
+function registerErrorHandling(Livewire) {
+    registerLivewireErrorHandling(Livewire, {
+        onExpired: () => api.openModal('admin-panel-session-expired'),
+        report: (message) => console.error(message),
+    });
+}
+
+if (window.Livewire) {
+    registerErrorHandling(window.Livewire);
+} else {
+    document.addEventListener('livewire:init', () => registerErrorHandling(window.Livewire));
+}
+
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-ap-widget-retry]');
+
+    if (button) {
+        retryWidget(button.closest('.ap-widget'), (element, expression) => window.Alpine.evaluate(element, expression));
+    }
+});
 
 // data-confirm ----------------------------------------------------------------
 //
