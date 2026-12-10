@@ -268,14 +268,17 @@ return [
     | Dashboard
     |--------------------------------------------------------------------------
     |
-    | The panel home (route "admin-panel.dashboard"). Point `view` to an app
-    | view to replace the placeholder page.
+    | The panel home (route "admin-panel.dashboard"): a grid of the widgets
+    | listed here and added with AdminPanel::widgets() (classes extending
+    | Dashboard\StatWidget, ListWidget or ChartWidget). Point `view` to an
+    | app view to replace the page.
     |
     */
 
     'dashboard' => [
         'enabled' => true,
         'view' => 'admin-panel::pages.dashboard',
+        'widgets' => [],
     ],
 
 ];

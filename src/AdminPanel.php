@@ -5,6 +5,8 @@ namespace BrendonPietro\AdminPanel;
 use BrendonPietro\AdminPanel\Access\PermissionRegistry;
 use BrendonPietro\AdminPanel\Audit\Auditor;
 use BrendonPietro\AdminPanel\Audit\AuditRegistry;
+use BrendonPietro\AdminPanel\Dashboard\Widget;
+use BrendonPietro\AdminPanel\Dashboard\WidgetRegistry;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Icons\IconRegistry;
 use BrendonPietro\AdminPanel\Imports\Importer;
@@ -148,6 +150,26 @@ class AdminPanel
     public function settingsRegistry(): SettingsRegistry
     {
         return $this->settings;
+    }
+
+    /**
+     * Adds widgets to the panel home, shown in their order (then as declared)
+     * to users with their permission:
+     *
+     *     AdminPanel::widgets([SalesThisMonth::class, SalesByMonth::class]);
+     *
+     * @param  class-string<Widget>|list<class-string<Widget>>  $widgets
+     */
+    public function widgets(string|array $widgets): static
+    {
+        app(WidgetRegistry::class)->add(...(array) $widgets);
+
+        return $this;
+    }
+
+    public function widgetRegistry(): WidgetRegistry
+    {
+        return app(WidgetRegistry::class);
     }
 
     /**

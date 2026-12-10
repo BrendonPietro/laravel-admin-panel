@@ -5,7 +5,9 @@
  *
  *     import '../../vendor/brendonpietro/laravel-admin-panel/resources/js/admin-panel.js';
  *
- * Alpine comes with Livewire, which the panel layout always loads.
+ * Alpine comes with Livewire, which the panel layout always loads. Dashboard
+ * charts need Chart.js in the app (npm install chart.js); it is imported only
+ * on pages that have a chart (see charts.js).
  *
  * Public API (window.AdminPanel):
  *     AdminPanel.toast('Saved')                          // info
@@ -83,8 +85,35 @@ window.AdminPanel = Object.assign(window.AdminPanel || {}, api);
 
 // Alpine components -----------------------------------------------------------
 
+// Dashboard charts: Chart.js is loaded (a separate chunk) the first time a page has one.
+function registerChartComponent(Alpine) {
+    Alpine.data('apChart', (payload) => {
+        // Kept out of Alpine's reactive data: a proxied Chart instance breaks Chart.js.
+        let chart = null;
+        let destroyed = false;
+
+        return {
+            async init() {
+                const { renderChart } = await import('./charts.js');
+
+                // Removed (filter changed, page left) while Chart.js was loading.
+                if (!destroyed && this.$refs.canvas?.isConnected) {
+                    chart = renderChart(this.$refs.canvas, payload);
+                }
+            },
+
+            destroy() {
+                destroyed = true;
+                chart?.destroy();
+                chart = null;
+            },
+        };
+    });
+}
+
 function registerComponents(Alpine) {
     registerFormComponents(Alpine);
+    registerChartComponent(Alpine);
 
     Alpine.data('apModal', (name, open = false, closeable = true) => ({
         name,

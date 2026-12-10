@@ -1,0 +1,347 @@
+@use '../functions' as f;
+@use '../mixins' as m;
+
+// Dashboard grid -----------------------------------------------------------------
+// Each cell stretches its widget, so the cards of a row have the same height.
+
+.ap-dashboard > * {
+    display: flex;
+    min-width: 0;
+}
+
+// Widget frame -----------------------------------------------------------------------
+
+.ap-widget {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    position: relative;
+    min-width: 0;
+    // Sizes inside (the stat value) follow the card's width, not the screen's.
+    container-type: inline-size;
+}
+
+.ap-widget__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: f.space('2') f.space('3');
+    padding: f.space('4') f.space('5') 0;
+}
+
+.ap-widget__title {
+    font-size: f.token('font-size-base');
+    font-weight: f.token('font-weight-semibold');
+}
+
+.ap-widget__body {
+    flex: 1;
+    min-width: 0;
+    padding: f.space('4') f.space('5') f.space('5');
+}
+
+.ap-widget__footer {
+    padding: f.space('3') f.space('5');
+    border-block-start: 1px solid f.token('border-color');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-widget__view-all {
+    display: inline-flex;
+    align-items: center;
+    gap: f.space('1');
+    font-weight: f.token('font-weight-medium');
+}
+
+.ap-widget__filter {
+    width: auto;
+    min-height: 2rem;
+    padding-block: f.space('1');
+    font-size: f.token('font-size-sm');
+}
+
+// Skeleton: grey bars inside the loaded widget's own boxes (value, rows, badge),
+// so each box keeps its line height and the card about its loaded height.
+.ap-skeleton.ap-widget__skeleton-text {
+    display: inline-block;
+    max-width: 100%;
+    height: 0.8em;
+    vertical-align: middle;
+}
+
+// A badge or delta pill in the skeleton's colour.
+.ap-skeleton.ap-widget__skeleton-pill {
+    display: inline-flex;
+    min-width: 4.5rem;
+}
+
+.ap-skeleton.ap-widget__skeleton-fill {
+    width: 100%;
+    height: 100%;
+}
+
+.ap-chart-skeleton {
+    display: block;
+    height: 16rem;
+}
+
+// Compact empty and error states inside a widget.
+.ap-empty-state--compact {
+    padding: f.space('6') f.space('2');
+
+    .ap-empty-state__icon {
+        width: 2.75rem;
+        height: 2.75rem;
+        margin-block-end: f.space('3');
+    }
+
+    .ap-empty-state__title {
+        font-size: f.token('font-size-base');
+    }
+
+    .ap-empty-state__actions {
+        margin-block-start: f.space('4');
+    }
+}
+
+// Stat -----------------------------------------------------------------------------
+
+.ap-widget--stat {
+    .ap-widget__header {
+        // Room for the icon in the corner.
+        padding-inline-end: 4.25rem;
+    }
+
+    .ap-widget__title {
+        color: f.token('text-muted');
+        font-size: f.token('font-size-sm');
+        font-weight: f.token('font-weight-medium');
+    }
+
+    .ap-widget__body {
+        padding-block-start: f.space('2');
+    }
+
+    // Narrow cards drop the icon to leave the title room.
+    @container (max-width: 13rem) {
+        .ap-widget__header {
+            padding-inline-end: f.space('5');
+        }
+
+        .ap-stat__icon {
+            display: none;
+        }
+    }
+
+    &:has(.ap-stat__link:hover) {
+        border-color: f.token('primary-300');
+    }
+}
+
+.ap-stat__icon {
+    display: inline-flex;
+    position: absolute;
+    inset-block-start: f.space('4');
+    inset-inline-end: f.space('5');
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: f.token('radius-full');
+    background: f.token('primary-50');
+    color: f.token('primary-600');
+}
+
+.ap-stat__value {
+    font-size: clamp(f.token('font-size-xl'), 12cqi, f.token('font-size-3xl'));
+    font-weight: f.token('font-weight-semibold');
+    font-variant-numeric: tabular-nums;
+    line-height: f.token('line-height-tight');
+    overflow-wrap: anywhere;
+}
+
+// The whole card is the link's target.
+.ap-stat__link {
+    color: inherit;
+    text-decoration: none;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+    }
+
+    &:focus-visible {
+        outline: none;
+
+        &::after {
+            @include m.focus-ring;
+        }
+    }
+}
+
+.ap-stat__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('1') f.space('2');
+    margin-block-start: f.space('2');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-stat__delta {
+    display: inline-flex;
+    align-items: center;
+    gap: f.space('1');
+    padding: 0.125rem f.space('2');
+    border-radius: f.token('radius-full');
+    font-weight: f.token('font-weight-semibold');
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ap-stat__delta--success {
+    background: f.token('success-50');
+    color: f.token('success-700');
+}
+
+.ap-stat__delta--danger {
+    background: f.token('danger-50');
+    color: f.token('danger-700');
+}
+
+.ap-stat__delta--neutral {
+    background: f.token('surface-muted');
+    color: f.token('text-muted');
+}
+
+.ap-stat__description {
+    color: f.token('text-muted');
+}
+
+// List -----------------------------------------------------------------------------
+
+.ap-widget--list .ap-widget__body {
+    padding-block: f.space('2');
+}
+
+.ap-widget-list__item {
+    display: flex;
+    position: relative;
+    align-items: center;
+    justify-content: space-between;
+    gap: f.space('3');
+    padding-block: f.space('3');
+
+    & + & {
+        border-block-start: 1px solid f.token('border-color');
+    }
+}
+
+.ap-widget-list__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ap-widget-list__title {
+    font-weight: f.token('font-weight-medium');
+    overflow-wrap: break-word;
+}
+
+.ap-widget-list__link {
+    color: inherit;
+    text-decoration: none;
+
+    // The whole row follows the link.
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+    }
+
+    &:hover {
+        color: f.token('link-color');
+    }
+
+    &:focus-visible {
+        outline: none;
+
+        &::after {
+            @include m.focus-ring;
+        }
+    }
+}
+
+.ap-widget-list__subtitle {
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-widget-list__aside {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    align-items: flex-end;
+    gap: f.space('1');
+}
+
+.ap-widget-list__meta {
+    font-size: f.token('font-size-sm');
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ap-badge--neutral {
+    background: f.token('surface-muted');
+    color: f.token('text-muted');
+}
+
+// Chart ----------------------------------------------------------------------------
+// Chart.js fills the box (responsive, no fixed aspect ratio) and redraws when it resizes.
+// Cards of a grid row share its height; a chart grows into the room its card gets
+// (its canvas is out of the flow, so the box never grows with the drawing).
+
+.ap-widget--chart .ap-widget__body {
+    display: flex;
+    flex-direction: column;
+}
+
+.ap-widget--chart .ap-chart,
+.ap-widget--chart .ap-chart-skeleton {
+    flex: 1 0 auto;
+}
+
+.ap-chart {
+    position: relative;
+    height: auto;
+    min-height: 16rem;
+    transition: opacity 150ms ease;
+
+    canvas {
+        position: absolute;
+        inset: 0;
+    }
+
+    &.is-updating {
+        opacity: 0.55;
+    }
+}
+
+.ap-chart--doughnut {
+    min-height: 15rem;
+}
+
+.ap-chart--sparkline {
+    height: 3rem;
+    min-height: 0;
+    margin-block-start: f.space('3');
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ap-chart {
+        transition: none;
+    }
+}

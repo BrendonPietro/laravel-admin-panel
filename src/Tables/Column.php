@@ -3,7 +3,7 @@
 namespace BrendonPietro\AdminPanel\Tables;
 
 use BackedEnum;
-use BrendonPietro\AdminPanel\Forms\ScaledNumber;
+use BrendonPietro\AdminPanel\Formatting\Format;
 use BrendonPietro\AdminPanel\View\Components\Icon;
 use Closure;
 use DateTimeInterface;
@@ -475,26 +475,15 @@ final class Column
         };
     }
 
+    // Same formatting as the dashboard widgets (Formatting\Format).
     private function formatMoney(mixed $value): string
     {
-        $decimals = $this->options['decimals'] ?? (int) config('admin-panel.forms.currency.decimals', 2);
-        $formatted = ScaledNumber::fromLang($decimals)->format($value);
-
-        if ($formatted === '') {
-            return '';
-        }
-
-        $symbol = $this->options['symbol'] ?? config('admin-panel.forms.currency.symbol');
-
-        return $symbol ? $symbol.' '.$formatted : $formatted;
+        return is_scalar($value) ? Format::money($this->options['symbol'] ?? null, $this->options['decimals'] ?? null)->format($value) : '';
     }
 
     private function formatWeight(mixed $value): string
     {
-        $grams = $this->options['unit'] === 'g';
-        $formatted = ScaledNumber::fromLang($grams ? 0 : 3, 0)->format($value);
-
-        return $formatted === '' ? '' : $formatted.' '.($grams ? 'g' : 'kg');
+        return is_scalar($value) ? Format::weight($this->options['unit'])->format($value) : '';
     }
 
     private function formatNumber(mixed $value): string
@@ -503,9 +492,7 @@ final class Column
             return $this->stringify($value);
         }
 
-        $decimals = $this->options['decimals'];
-
-        return number_format((float) $value, $decimals, (string) __('admin-panel::messages.decimal_separator'), (string) __('admin-panel::messages.thousands_separator'));
+        return Format::number($this->options['decimals'])->format($value);
     }
 
     private function formatDate(mixed $value): string

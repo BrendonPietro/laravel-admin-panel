@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static \BrendonPietro\AdminPanel\Settings\SettingsRegistry settingsRegistry()
  * @method static \BrendonPietro\AdminPanel\AdminPanel importer(string $class)
  * @method static string importUrl(string $importer)
+ * @method static \BrendonPietro\AdminPanel\AdminPanel widgets(string|array $widgets)
+ * @method static \BrendonPietro\AdminPanel\Dashboard\WidgetRegistry widgetRegistry()
  * @method static \Illuminate\Contracts\Auth\StatefulGuard guard()
  * @method static \Illuminate\Contracts\Auth\Authenticatable|null user()
  * @method static string homeUrl()
