@@ -229,6 +229,41 @@ class FormComponentsTest extends TestCase
         $this->assertStringContainsString('Add item', $html);
     }
 
+    public function test_repeater_texts_name_the_rows(): void
+    {
+        $html = $this->render(<<<'BLADE'
+            <x-admin-panel::repeater
+                name="addresses"
+                :labels="[
+                    'item' => 'Address :number',
+                    'add' => 'Add address',
+                    'remove' => 'Remove address :number',
+                    'up' => 'Move address :number up',
+                    'down' => 'Move address :number down',
+                    'empty' => 'No addresses yet.',
+                    'added' => 'Address added',
+                    'removed' => 'Address removed',
+                ]"
+            ><x-admin-panel::input row="street" /></x-admin-panel::repeater>
+            BLADE);
+
+        foreach (['Add address', 'No addresses yet.', 'Address :number', 'Remove address :number', 'Move address :number up', 'Move address :number down', 'Address added', 'Address removed'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+
+        $this->assertStringNotContainsString('Add item', $html);
+        $this->assertStringNotContainsString('No items yet.', $html);
+        // Texts not given keep the defaults; item-label and add-label still work.
+        $this->assertStringContainsString('Moved to position :position', $html);
+
+        $html = $this->render('<x-admin-panel::repeater name="items" item-label="Line :number" add-label="New line" :labels="[\'remove\' => \'Drop line :number\']"><x-admin-panel::input row="name" /></x-admin-panel::repeater>');
+
+        $this->assertStringContainsString('Line :number', $html);
+        $this->assertStringContainsString('New line', $html);
+        $this->assertStringContainsString('Drop line :number', $html);
+        $this->assertStringContainsString('Move item :number up', $html);
+    }
+
     public function test_form_texts_are_translated(): void
     {
         $this->app->setLocale('pt_BR');

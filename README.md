@@ -608,6 +608,21 @@ $product->photos()->whereKey($images->removed())->delete();
 
 Inside a repeater, fields take `row="column"` instead of `name`: they are submitted as `items[0][quantity]`, `items[1][quantity]`… and show the errors of `items.N.quantity` on the right row. Rows can be added, removed (down to `min`) and reordered by dragging the handle or with the arrow buttons; changes are announced to screen readers. `input`, `textarea`, `toggle`, `select`, `currency` and `weight` work in rows. The repeater is meant for regular forms (see [Forms in Livewire](#forms-in-livewire)).
 
+The buttons and announcements say "item" by default. Name the rows with `labels`, one text per key (`item`, `add`, `remove`, `up`, `down`, `empty`, `added`, `removed`; `:number` is the row position). Each text is given whole, so languages that inflect words keep their agreement; keys left out keep the defaults, and `item-label` / `add-label` still work:
+
+```blade
+<x-admin-panel::repeater name="addresses" :labels="[
+    'item' => __('customers.address_number'),       // Address :number
+    'add' => __('customers.add_address'),
+    'remove' => __('customers.remove_address'),     // Remove address :number
+    'up' => __('customers.move_address_up'),
+    'down' => __('customers.move_address_down'),
+    'empty' => __('customers.no_addresses'),
+    'added' => __('customers.address_added'),
+    'removed' => __('customers.address_removed'),
+]">
+```
+
 ### Forms in Livewire
 
 Put `wire:model` on the field as on a native control. The searchable and multiple selects bind the hidden native select, and money and weight bind the integer. Modifiers work as usual: with `wire:model.live.blur` a money field syncs when the user leaves it, and a select syncs on each pick. When the component changes a bound property on the server (a product sets the price, the weight recalculates the total), the fields show the new value: chips and the selected label follow the select, and money and weight reformat the integer. A value the user is still typing is not rewritten while it already matches the property. The same goes for `x-model` bound to an Alpine property.
