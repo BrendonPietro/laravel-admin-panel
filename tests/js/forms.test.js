@@ -101,6 +101,74 @@ test('a period typed as the decimal point is not read as thousands', () => {
     assert.equal(quantity.format(quantity.parse('0.5')), '0,5');
 });
 
+test('a period is a thousands separator only in a pt-BR grouped number', () => {
+    const quantity = scaledNumber(kg);
+    const money = scaledNumber(brl);
+    const cases = {
+        // Leading zero: always the decimal point.
+        '0.125': 125,
+        '0.5': 500,
+        '00.5': 500,
+        '01.250': 1250,
+        '.5': 500,
+        // Grouped the pt-BR way (first group 1–3 digits without a leading zero, then groups of 3): thousands.
+        '1.250': 1250000,
+        '1.000': 1000000,
+        '12.345': 12345000,
+        '1.234.567': 1234567000,
+        // Not a group of 3: the decimal point.
+        '1.25': 1250,
+        '1.2': 1200,
+        '12.50': 12500,
+        // The decimal comma always wins.
+        '1,250': 1250,
+        '1.250,5': 1250500,
+    };
+
+    for (const [text, units] of Object.entries(cases)) {
+        assert.equal(quantity.parse(text), units, text);
+    }
+
+    assert.equal(money.parse('R$ 0.99'), 99);
+    assert.equal(money.parse('R$ 1.250'), 125000);
+});
+
+test('fields with decimals preview how the typed text is read while typing', async () => {
+    const Alpine = fakeAlpine();
+    const blank = () => ({ value: '', dispatchEvent() {} });
+
+    registerFormComponents(Alpine);
+
+    const field = await component(Alpine, 'apScaledNumber', [{ ...kg, suffix: 'kg', preview: '= :value' }, ''], { value: blank() });
+    const typed = (text) => {
+        field.display = text;
+
+        return field.preview();
+    };
+
+    assert.equal(typed('1.25'), '', 'nothing while the field is not focused');
+
+    field.focused = true;
+    assert.equal(typed('1.25'), '= 1,25 kg');
+    assert.equal(typed('0.125'), '= 0,125 kg');
+    assert.equal(typed('1250'), '= 1.250 kg');
+    assert.equal(typed('1.250'), '= 1.250 kg', 'the ambiguous case is always shown');
+    assert.equal(typed('1,25'), '', 'already in the pt-BR format');
+    assert.equal(typed(''), '');
+
+    const money = await component(Alpine, 'apScaledNumber', [{ ...brl, prefix: 'R$', preview: '= :value' }, ''], { value: blank() });
+
+    money.focused = true;
+    money.display = '12.5';
+    assert.equal(money.preview(), '= R$ 12,50');
+
+    const integer = await component(Alpine, 'apScaledNumber', [{ ...kg, decimals: 0, minDecimals: 0 }, ''], { value: blank() });
+
+    integer.focused = true;
+    integer.display = '1500';
+    assert.equal(integer.preview(), '', 'no preview without decimals');
+});
+
 test('leaving the field keeps the typed value after a re-render reset the hidden input', async () => {
     const Alpine = fakeAlpine();
     const events = [];

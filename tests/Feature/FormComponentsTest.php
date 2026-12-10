@@ -160,6 +160,10 @@ class FormComponentsTest extends TestCase
         $this->assertStringContainsString('name="weight" value="1500"', $kg);
         $this->assertStringContainsString("'350')", $grams);
         $this->assertStringContainsString('<span class="ap-input-group__addon">g</span>', $grams);
+
+        // The typed text is previewed under the field, with the unit, in the panel language.
+        $this->assertStringContainsString('<p class="ap-field__hint ap-field__preview" x-cloak x-show="preview()" x-text="preview()" aria-live="polite"></p>', $kg);
+        $this->assertStringContainsString('\u0022suffix\u0022:\u0022kg\u0022,\u0022preview\u0022:\u0022= :value\u0022', $kg);
     }
 
     public function test_image_upload_lists_saved_images_and_keeps_choices_after_a_failed_validation(): void

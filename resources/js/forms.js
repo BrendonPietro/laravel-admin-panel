@@ -37,10 +37,12 @@ let sequence = 0;
 export function scaledNumber(format) {
     const toUnits = (value) => (value === '' || value === null || value === undefined || Number.isNaN(Number(value)) ? '' : Math.round(Number(value)));
 
-    // Where the fraction starts. Without the locale's decimal separator, a single
-    // thousands separator that is not followed by a group of 3 digits is taken as
-    // the decimal point ("0.5" or "12.50" typed on a numeric keypad), so the value
-    // is not silently multiplied; "1.000" keeps reading as one thousand.
+    // Where the fraction starts. Without the locale's decimal separator, the
+    // thousands separator only means thousands when the number is grouped the
+    // locale's way: a first group of 1–3 digits that doesn't start with 0, then
+    // groups of exactly 3 ("1.000", "1.234.567"). Otherwise a single one is the
+    // decimal point typed on a numeric keypad ("0.5", "0.125", "12.50"), so the
+    // value is never silently multiplied.
     const decimalPosition = (text) => {
         const at = text.lastIndexOf(format.decimal);
 
@@ -48,9 +50,11 @@ export function scaledNumber(format) {
             return at;
         }
 
-        const parts = text.split(format.thousands);
+        const number = text.replace(/[^\d]+$/, '').replace(/^[^\d]+/, '');
+        const separator = format.thousands.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const grouped = new RegExp(`^[1-9]\\d{0,2}(${separator}\\d{3})+$`).test(number);
 
-        return parts.length === 2 && !/^\d{3}(\D|$)/.test(parts[1]) ? text.lastIndexOf(format.thousands) : -1;
+        return !grouped && text.split(format.thousands).length === 2 ? text.lastIndexOf(format.thousands) : -1;
     };
 
     return {
@@ -130,9 +134,37 @@ export function registerFormComponents(Alpine) {
 
         return {
             display,
+            focused: false,
             modelEffect: null,
             parse: number.parse,
             format: number.format,
+
+            // While typing in a field with decimals: how the text is read, when that
+            // could surprise ("1.25" → "= 1,25 kg", "1250" → "= 1.250 kg"), and always
+            // for a thousands separator without a decimal one ("1.250" → "= 1.250 kg").
+            preview() {
+                if (!this.focused || format.decimals === 0) {
+                    return '';
+                }
+
+                const typed = String(this.display ?? '').trim();
+                const units = this.parse(typed);
+
+                if (units === '') {
+                    return '';
+                }
+
+                const formatted = this.format(units);
+                const ambiguous = Boolean(format.thousands) && typed.includes(format.thousands) && !typed.includes(format.decimal);
+
+                if (formatted === typed && !ambiguous) {
+                    return '';
+                }
+
+                const value = [format.prefix, formatted, format.suffix].filter((part) => part !== null && part !== undefined && part !== '').join(' ');
+
+                return fill(format.preview ?? '= :value', { value });
+            },
 
             init() {
                 this.$nextTick(() => {

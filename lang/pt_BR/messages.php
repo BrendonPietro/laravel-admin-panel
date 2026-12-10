@@ -62,6 +62,7 @@ return [
     'required' => 'obrigatório',
     'decimal_separator' => ',',
     'thousands_separator' => '.',
+    'scaled_preview' => '= :value',
     'select_placeholder' => 'Selecione…',
     'search_placeholder' => 'Buscar…',
     'no_results' => 'Nenhum resultado',
