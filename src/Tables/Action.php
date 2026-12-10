@@ -11,7 +11,7 @@ use LogicException;
  *
  *     Action::make('edit', __('Edit'))->icon('pencil')->url(fn ($product) => route('products.edit', $product)),
  *     Action::make('delete', __('Delete'))->icon('trash')->danger()
- *         ->confirm(__('products.delete_confirm'))
+ *         ->confirm(fn ($product) => __('products.delete_confirm', ['name' => $product->name]))
  *         ->visible(fn ($product) => auth()->user()->can('delete', $product))
  *         ->handle(function ($product) {
  *             $product->delete();
@@ -35,7 +35,7 @@ class Action
 
     protected bool|Closure $visible = true;
 
-    /** @var array{message: ?string, title: ?string, button: ?string}|null */
+    /** @var array{message: string|Closure|null, title: string|Closure|null, button: string|Closure|null}|null */
     protected ?array $confirmation = null;
 
     final protected function __construct(
@@ -95,9 +95,10 @@ class Action
 
     /**
      * Asks before running. Texts default to the generic confirmation, or to the
-     * delete confirmation for danger actions.
+     * delete confirmation for danger actions. Each text may be a closure that
+     * receives the row's record (e.g. to name it in the message).
      */
-    public function confirm(?string $message = null, ?string $title = null, ?string $button = null): static
+    public function confirm(string|Closure|null $message = null, string|Closure|null $title = null, string|Closure|null $button = null): static
     {
         $this->confirmation = ['message' => $message, 'title' => $title, 'button' => $button];
 
@@ -132,20 +133,42 @@ class Action
     }
 
     /**
+     * Texts of the confirmation dialog, with closures called without arguments.
+     *
      * @return array{message: string, title: ?string, button: ?string}|null
      */
     public function getConfirmation(): ?array
+    {
+        return $this->resolveConfirmation([]);
+    }
+
+    /**
+     * Texts of the confirmation dialog for a row, with closures called with its record.
+     *
+     * @return array{message: string, title: ?string, button: ?string}|null
+     */
+    public function confirmationFor(mixed $record): ?array
+    {
+        return $this->resolveConfirmation([$record]);
+    }
+
+    /**
+     * @param  list<mixed>  $arguments
+     * @return array{message: string, title: ?string, button: ?string}|null
+     */
+    protected function resolveConfirmation(array $arguments): ?array
     {
         if ($this->confirmation === null) {
             return null;
         }
 
         $prefix = $this->isDanger() ? 'admin-panel::messages.confirm_delete_' : 'admin-panel::messages.confirm_';
+        $text = fn (string|Closure|null $value) => $value instanceof Closure ? (string) $value(...$arguments) : $value;
 
         return [
-            'message' => $this->confirmation['message'] ?? (string) __($prefix.'message'),
-            'title' => $this->confirmation['title'] ?? (string) __($prefix.'title'),
-            'button' => $this->confirmation['button'] ?? ($this->isDanger() ? $this->label() : null),
+            'message' => $text($this->confirmation['message']) ?? (string) __($prefix.'message'),
+            'title' => $text($this->confirmation['title']) ?? (string) __($prefix.'title'),
+            'button' => $text($this->confirmation['button']) ?? ($this->isDanger() ? $this->label() : null),
         ];
     }
 

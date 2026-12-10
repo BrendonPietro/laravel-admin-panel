@@ -60,7 +60,7 @@ class ProductsTable extends TableComponent
     {
         return [
             Action::make('edit', 'Edit')->icon('pencil')->url(fn (Product $product) => '/products/'.$product->id.'/edit'),
-            Action::make('delete', 'Delete')->icon('trash')->danger()->confirm()
+            Action::make('delete', 'Delete')->icon('trash')->danger()->confirm(title: fn (Product $product) => "Delete {$product->name}?")
                 ->visible(fn (Product $product) => ! $product->active)
                 ->handle(function (Product $product) {
                     $product->delete();

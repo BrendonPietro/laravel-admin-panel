@@ -133,4 +133,17 @@ class TableDefinitionsTest extends TestCase
             Action::make('remove', 'Remove')->danger()->confirm('Gone for good.')->getConfirmation(),
         );
     }
+
+    public function test_row_confirmation_texts_can_name_the_record(): void
+    {
+        $action = Action::make('remove', 'Remove')->danger()->confirm(
+            fn (object $record) => "Remove {$record->name} (<b>)?",
+            button: fn (object $record) => "Remove {$record->name}",
+        );
+
+        $this->assertSame(
+            ['message' => 'Remove Baguette (<b>)?', 'title' => 'Delete this item?', 'button' => 'Remove Baguette'],
+            $action->confirmationFor((object) ['name' => 'Baguette']),
+        );
+    }
 }

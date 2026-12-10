@@ -298,7 +298,7 @@
                                         @foreach ($actions as $action)
                                             @continue(! $action->isVisible($record))
                                             @php($url = $action->getUrl($record))
-                                            @php($confirmation = $action->getConfirmation())
+                                            @php($confirmation = $action->confirmationFor($record))
                                             @php($iconOnly = $action->getIcon() !== null)
                                             @if ($url !== null)
                                                 <a
