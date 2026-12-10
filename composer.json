@@ -58,6 +58,11 @@
         }
     },
     "config": {
+        "audit": {
+            "ignore": {
+                "PKSA-8qx3-n5y5-vvnd": "Malformed range in the advisory database (<11.44.1|>=12|<12.1.1) blocks every Laravel 12/13 release; the actual flaw was fixed in 12.1.1. Remove once the advisory is corrected (GHSA-78fx-h6xr-vch4)."
+            }
+        },
         "sort-packages": true
     },
     "minimum-stability": "dev",
