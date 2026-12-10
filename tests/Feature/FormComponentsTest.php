@@ -60,13 +60,16 @@ class FormComponentsTest extends TestCase
             <x-admin-panel::input name="phone" mask="phone" />
             <x-admin-panel::input name="zip" mask="cep" />
             <x-admin-panel::input name="code" mask="aa-999" />
+            <x-admin-panel::input name="document" mask="cpf-cnpj" />
             BLADE));
 
         $this->assertStringContainsString('<div class="ap-input-group"> <span class="ap-input-group__addon">https://</span>', $html);
         $this->assertStringContainsString('<span class="ap-input-group__addon">.com</span>', $html);
         $this->assertStringContainsString('type="date" name="delivery" id="ap-field-delivery" value="2026-12-24"', $html);
         $this->assertStringContainsString('value="2026-12-24T15:30"', $html);
-        $this->assertStringContainsString('inputmode="tel" x-mask:dynamic="AdminPanel.mask(&#039;phone&#039;, $input)"', $html);
+        // Phones drop +55 or a trunk 0 before the mask; CNPJs may have letters, so no numeric keyboard.
+        $this->assertStringContainsString('inputmode="tel" data-ap-normalize="phone" x-mask:dynamic="AdminPanel.mask(&#039;phone&#039;, $input)"', $html);
+        $this->assertStringContainsString('<input class="ap-input" type="text" data-ap-normalize="uppercase" x-mask:dynamic="AdminPanel.mask(&#039;cpf-cnpj&#039;, $input)" name="document"', $html);
         $this->assertStringContainsString('inputmode="numeric" x-mask:dynamic="AdminPanel.mask(&#039;cep&#039;, $input)"', $html);
         $this->assertStringContainsString('<input class="ap-input" type="text" x-mask:dynamic="AdminPanel.mask(&#039;aa-999&#039;, $input)"', $html);
     }
@@ -160,6 +163,10 @@ class FormComponentsTest extends TestCase
         $this->assertStringContainsString('name="weight" value="1500"', $kg);
         $this->assertStringContainsString("'350')", $grams);
         $this->assertStringContainsString('<span class="ap-input-group__addon">g</span>', $grams);
+
+        // The typed text is previewed under the field, with the unit, in the panel language.
+        $this->assertStringContainsString('<p class="ap-field__hint ap-field__preview" x-cloak x-show="preview()" x-text="preview()" aria-live="polite"></p>', $kg);
+        $this->assertStringContainsString('\u0022suffix\u0022:\u0022kg\u0022,\u0022preview\u0022:\u0022= :value\u0022', $kg);
     }
 
     public function test_image_upload_lists_saved_images_and_keeps_choices_after_a_failed_validation(): void

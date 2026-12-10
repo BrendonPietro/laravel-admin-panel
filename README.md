@@ -525,7 +525,9 @@ Every field takes `name`, `label`, `hint`, `required` and `value`, and renders t
 ```
 
 - **Input**: any native type (`text`, `email`, `number`, `date`, `time`, `datetime-local`…; date values may be `DateTimeInterface`), with optional `prefix` / `suffix`. Passwords never echo a value.
-- **Masks**: `mask="phone"`, `cpf`, `cnpj`, `cpf-cnpj` and `cep` are built in (Brazilian formats); any other value is an [Alpine mask](https://alpinejs.dev/plugins/mask) pattern (`9` digit, `a` letter, `*` anything). Register your own from JS: `AdminPanel.masks.plate = 'aaa-9*99'` or a function `(input) => pattern`. Values are submitted as shown (with the mask).
+- **Masks**: `mask="phone"`, `cpf`, `cnpj`, `cpf-cnpj` and `cep` are built in (Brazilian formats); any other value is an [Alpine mask](https://alpinejs.dev/plugins/mask) pattern (`9` digit, `a` letter, `*` letter or digit). Register your own from JS: `AdminPanel.masks.plate = 'aaa-9*99'` or a function `(input) => pattern`. Values are submitted as shown (with the mask).
+  - `phone` drops the country code or a trunk 0 before masking, as numbers are often pasted: `+55 19 97119-3794`, `5519971193794` and `019 97119-3794` all become `(19) 97119-3794` (eleven digits starting with 55 are kept: 55 is also an area code). On the server, `BrendonPietro\AdminPanel\Formatting\Phone::digits()` applies the same rule and `Phone::format()` masks stored digits; phone settings use both.
+  - `cnpj` and `cpf-cnpj` accept the alphanumeric CNPJ issued from July 2026 (`12.ABC.345/01DE-35`, letters in the first 12 characters, numeric check digits), turn letters into capitals while typing, and use the regular keyboard (a numeric one has no letters).
 - **Textarea**: `autosize` grows with the content; `counter` shows `count/maxlength`.
 - **Toggle**: a `role="switch"` checkbox that also sends `unchecked-value` (default `0`) when off.
 
@@ -552,7 +554,7 @@ Every field takes `name`, `label`, `hint`, `required` and `value`, and renders t
 <x-admin-panel::weight name="filling" label="Filling" unit="g" :value="350" />
 ```
 
-Both store integers in the minor unit (cents, grams), so values never go through floats. The user types with the locale's decimal separator (from the translations); a period typed where the locale uses a comma is read as the decimal point unless it is followed by a group of three digits ("0.5" is 0,5, "1.000" is one thousand). The formatted text is restored on blur, and the bound value follows what is on screen, even after a Livewire re-render. The currency symbol and decimals come from `admin-panel.forms.currency` (`ADMIN_PANEL_CURRENCY_SYMBOL`); pass `symbol` or `decimals` to override per field, and `negative` to allow negative amounts. `wire:model` binds the integer.
+Both store integers in the minor unit (cents, grams), so values never go through floats. The user types with the locale's decimal separator (from the translations); a period typed where the locale uses a comma is read as the decimal point unless the number is grouped the locale's way — a first group of 1 to 3 digits without a leading zero, then groups of 3 ("0.5" and "0.125" are decimals, "1.000" and "1.250" are thousands). While the user types, a line under the field shows how the text is read when it could surprise ("1.25" → "= 1,25 kg", and always for a number with a thousands separator and no decimal one). The formatted text is restored on blur, and the bound value follows what is on screen, even after a Livewire re-render. The currency symbol and decimals come from `admin-panel.forms.currency` (`ADMIN_PANEL_CURRENCY_SYMBOL`); pass `symbol` or `decimals` to override per field, and `negative` to allow negative amounts. `wire:model` binds the integer.
 
 ### Image upload
 

@@ -28,7 +28,7 @@
  *     close-modal     'name' or { name }
  */
 
-import { mask, masks, registerFormComponents } from './forms.js';
+import { mask, masks, registerFormComponents, registerInputNormalizers } from './forms.js';
 import { registerLivewireErrorHandling, retryWidget } from './widgets.js';
 
 const TOAST_TYPES = ['success', 'error', 'warning', 'info'];
@@ -88,6 +88,9 @@ const api = {
 };
 
 window.AdminPanel = Object.assign(window.AdminPanel || {}, api);
+
+// Phone prefixes (+55, 0) and upper-case codes, before the masks format them.
+registerInputNormalizers(document);
 
 // Alpine components -----------------------------------------------------------
 

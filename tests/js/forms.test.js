@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { mask, registerFormComponents, scaledNumber, selectedList } from '../../resources/js/forms.js';
+import { mask, registerFormComponents, registerInputNormalizers, scaledNumber, selectedList, withoutPhonePrefix } from '../../resources/js/forms.js';
 
 // Minimal stand-in for Alpine: keeps the component factories, lets a test re-run
 // effects after changing a "model" value, like Alpine's reactivity would, and
@@ -101,6 +101,74 @@ test('a period typed as the decimal point is not read as thousands', () => {
     assert.equal(quantity.format(quantity.parse('0.5')), '0,5');
 });
 
+test('a period is a thousands separator only in a pt-BR grouped number', () => {
+    const quantity = scaledNumber(kg);
+    const money = scaledNumber(brl);
+    const cases = {
+        // Leading zero: always the decimal point.
+        '0.125': 125,
+        '0.5': 500,
+        '00.5': 500,
+        '01.250': 1250,
+        '.5': 500,
+        // Grouped the pt-BR way (first group 1–3 digits without a leading zero, then groups of 3): thousands.
+        '1.250': 1250000,
+        '1.000': 1000000,
+        '12.345': 12345000,
+        '1.234.567': 1234567000,
+        // Not a group of 3: the decimal point.
+        '1.25': 1250,
+        '1.2': 1200,
+        '12.50': 12500,
+        // The decimal comma always wins.
+        '1,250': 1250,
+        '1.250,5': 1250500,
+    };
+
+    for (const [text, units] of Object.entries(cases)) {
+        assert.equal(quantity.parse(text), units, text);
+    }
+
+    assert.equal(money.parse('R$ 0.99'), 99);
+    assert.equal(money.parse('R$ 1.250'), 125000);
+});
+
+test('fields with decimals preview how the typed text is read while typing', async () => {
+    const Alpine = fakeAlpine();
+    const blank = () => ({ value: '', dispatchEvent() {} });
+
+    registerFormComponents(Alpine);
+
+    const field = await component(Alpine, 'apScaledNumber', [{ ...kg, suffix: 'kg', preview: '= :value' }, ''], { value: blank() });
+    const typed = (text) => {
+        field.display = text;
+
+        return field.preview();
+    };
+
+    assert.equal(typed('1.25'), '', 'nothing while the field is not focused');
+
+    field.focused = true;
+    assert.equal(typed('1.25'), '= 1,25 kg');
+    assert.equal(typed('0.125'), '= 0,125 kg');
+    assert.equal(typed('1250'), '= 1.250 kg');
+    assert.equal(typed('1.250'), '= 1.250 kg', 'the ambiguous case is always shown');
+    assert.equal(typed('1,25'), '', 'already in the pt-BR format');
+    assert.equal(typed(''), '');
+
+    const money = await component(Alpine, 'apScaledNumber', [{ ...brl, prefix: 'R$', preview: '= :value' }, ''], { value: blank() });
+
+    money.focused = true;
+    money.display = '12.5';
+    assert.equal(money.preview(), '= R$ 12,50');
+
+    const integer = await component(Alpine, 'apScaledNumber', [{ ...kg, decimals: 0, minDecimals: 0 }, ''], { value: blank() });
+
+    integer.focused = true;
+    integer.display = '1500';
+    assert.equal(integer.preview(), '', 'no preview without decimals');
+});
+
 test('leaving the field keeps the typed value after a re-render reset the hidden input', async () => {
     const Alpine = fakeAlpine();
     const events = [];
@@ -133,8 +201,71 @@ test('masks resolve presets, dynamic presets and raw patterns', () => {
     assert.equal(mask('phone', '(19) 9876-5432'), '(99) 9999-99999');
     assert.equal(mask('phone', '(19) 98765-4321'), '(99) 99999-9999');
     assert.equal(mask('cpf-cnpj', '123.456.789-01'), '999.999.999-999');
-    assert.equal(mask('cpf-cnpj', '12.345.678/0001-99'), '99.999.999/9999-99');
+    assert.equal(mask('cpf-cnpj', '12.345.678/0001-99'), '**.***.***/****-99');
     assert.equal(mask('aa-999', ''), 'aa-999');
+});
+
+test('phone fields drop the country code and a trunk zero before the mask', () => {
+    const cases = {
+        '+55 19 97119-3794': '19971193794',
+        '5519971193794': '19971193794',
+        '019 97119-3794': '19971193794',
+        '551932345678': '1932345678',
+        // Typed or pasted without them: left for the mask.
+        '(19) 3234-5678': '(19) 3234-5678',
+        '(19) 97119-3794': '(19) 97119-3794',
+        // 55 is also an area code.
+        '(55) 99999-0000': '(55) 99999-0000',
+        '': '',
+    };
+
+    for (const [text, expected] of Object.entries(cases)) {
+        assert.equal(withoutPhonePrefix(text), expected, text);
+    }
+
+    // What the mask makes of the result.
+    assert.equal(mask('phone', withoutPhonePrefix('+55 19 97119-3794')), '(99) 99999-9999');
+    assert.equal(mask('phone', withoutPhonePrefix('(19) 3234-5678')), '(99) 9999-99999');
+});
+
+test('inputs with data-ap-normalize are rewritten before their own listeners run', () => {
+    let listener = null;
+    let capture = null;
+    const target = { addEventListener: (type, callback, useCapture) => ((listener = callback), (capture = useCapture)) };
+
+    registerInputNormalizers(target);
+    assert.equal(capture, true);
+
+    const field = (value, normalize, selection = [value.length, value.length]) => ({
+        value,
+        dataset: normalize ? { apNormalize: normalize } : {},
+        selectionStart: selection[0],
+        selectionEnd: selection[1],
+        setSelectionRange(start, end) {
+            this.selectionStart = start;
+            this.selectionEnd = end;
+        },
+    });
+
+    const phone = field('+55 19 97119-3794', 'phone');
+    listener({ target: phone });
+    assert.equal(phone.value, '19971193794');
+
+    const cnpj = field('12.abc.3', 'uppercase', [4, 4]);
+    listener({ target: cnpj });
+    assert.equal(cnpj.value, '12.ABC.3');
+    assert.equal(cnpj.selectionStart, 4, 'upper case keeps the caret');
+
+    const other = field('+55 19', undefined);
+    listener({ target: other });
+    assert.equal(other.value, '+55 19', 'inputs without the attribute are left alone');
+});
+
+test('cnpj masks accept the alphanumeric CNPJ', () => {
+    assert.equal(mask('cnpj', ''), '**.***.***/****-99');
+    assert.equal(mask('cpf-cnpj', '12.ABC'), '**.***.***/****-99', 'a letter means CNPJ');
+    assert.equal(mask('cpf-cnpj', '12abc34501de35'), '**.***.***/****-99');
+    assert.equal(mask('cpf-cnpj', '529.982.247-25'), '999.999.999-999');
 });
 
 test('select values are normalized to lists of strings', () => {
