@@ -552,7 +552,7 @@ Every field takes `name`, `label`, `hint`, `required` and `value`, and renders t
 <x-admin-panel::weight name="filling" label="Filling" unit="g" :value="350" />
 ```
 
-Both store integers in the minor unit (cents, grams), so values never go through floats. The user types with the locale's decimal separator (from the translations); the formatted text is restored on blur. The currency symbol and decimals come from `admin-panel.forms.currency` (`ADMIN_PANEL_CURRENCY_SYMBOL`); pass `symbol` or `decimals` to override per field, and `negative` to allow negative amounts. `wire:model` binds the integer.
+Both store integers in the minor unit (cents, grams), so values never go through floats. The user types with the locale's decimal separator (from the translations); a period typed where the locale uses a comma is read as the decimal point unless it is followed by a group of three digits ("0.5" is 0,5, "1.000" is one thousand). The formatted text is restored on blur, and the bound value follows what is on screen, even after a Livewire re-render. The currency symbol and decimals come from `admin-panel.forms.currency` (`ADMIN_PANEL_CURRENCY_SYMBOL`); pass `symbol` or `decimals` to override per field, and `negative` to allow negative amounts. `wire:model` binds the integer.
 
 ### Image upload
 

@@ -84,6 +84,50 @@ test('scaled numbers parse and format like the server', () => {
     assert.equal(weight.format(12000), '12');
 });
 
+test('a period typed as the decimal point is not read as thousands', () => {
+    const money = scaledNumber(brl);
+    const quantity = scaledNumber(kg);
+
+    assert.equal(quantity.parse('0.5'), 500);
+    assert.equal(quantity.parse('0,5'), 500);
+    assert.equal(money.parse('12.50'), 1250);
+    assert.equal(money.parse('R$ 7.5'), 750);
+    // A group of three digits is still a thousands separator.
+    assert.equal(money.parse('1.000'), 100000);
+    assert.equal(quantity.parse('1.000'), 1000000);
+    assert.equal(money.parse('1.234.567'), 123456700);
+    assert.equal(money.parse('1.234,5'), 123450);
+    assert.equal(scaledNumber({ ...brl, decimals: 0, minDecimals: 0 }).parse('1.5'), 15, 'integers have no decimal point');
+    assert.equal(quantity.format(quantity.parse('0.5')), '0,5');
+});
+
+test('leaving the field keeps the typed value after a re-render reset the hidden input', async () => {
+    const Alpine = fakeAlpine();
+    const events = [];
+    const state = { factor: 500 };
+    const hidden = {
+        value: '500',
+        _x_model: { get: () => state.factor },
+        dispatchEvent(event) {
+            events.push(event.type);
+        },
+    };
+
+    registerFormComponents(Alpine);
+
+    const field = await component(Alpine, 'apScaledNumber', [kg, '0,5'], { value: hidden });
+
+    assert.deepEqual(events, []);
+
+    // Livewire re-rendered the form (e.g. a validation error) and the hidden input came back empty.
+    hidden.value = '';
+    field.normalize();
+
+    assert.equal(field.display, '0,5');
+    assert.equal(hidden.value, 500);
+    assert.deepEqual(events, ['input', 'change', 'blur']);
+});
+
 test('masks resolve presets, dynamic presets and raw patterns', () => {
     assert.equal(mask('cep', '13084'), '99999-999');
     assert.equal(mask('phone', '(19) 9876-5432'), '(99) 9999-99999');
