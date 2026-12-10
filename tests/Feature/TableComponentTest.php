@@ -203,6 +203,7 @@ class TableComponentTest extends TestCase
         Livewire::test(ProductsTable::class)
             ->assertSeeHtml('href="/products/'.$baguette->id.'/edit"')
             ->assertSeeHtml('data-confirm="This cannot be undone."')
+            ->assertSeeHtml('data-confirm-title="Delete Baguette?"')
             ->assertSeeHtml('data-confirm-variant="danger"')
             // Icon-only row buttons keep a square shape and an accessible name.
             ->assertSeeHtml('class="ap-btn ap-btn--danger ap-btn--sm ap-btn--icon"')

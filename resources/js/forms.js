@@ -37,6 +37,22 @@ let sequence = 0;
 export function scaledNumber(format) {
     const toUnits = (value) => (value === '' || value === null || value === undefined || Number.isNaN(Number(value)) ? '' : Math.round(Number(value)));
 
+    // Where the fraction starts. Without the locale's decimal separator, a single
+    // thousands separator that is not followed by a group of 3 digits is taken as
+    // the decimal point ("0.5" or "12.50" typed on a numeric keypad), so the value
+    // is not silently multiplied; "1.000" keeps reading as one thousand.
+    const decimalPosition = (text) => {
+        const at = text.lastIndexOf(format.decimal);
+
+        if (at !== -1 || format.decimals === 0 || !format.thousands || format.thousands === format.decimal) {
+            return at;
+        }
+
+        const parts = text.split(format.thousands);
+
+        return parts.length === 2 && !/^\d{3}(\D|$)/.test(parts[1]) ? text.lastIndexOf(format.thousands) : -1;
+    };
+
     return {
         toUnits,
 
@@ -44,7 +60,7 @@ export function scaledNumber(format) {
             text = String(text ?? '').trim();
 
             const negative = format.negative && text.startsWith('-');
-            const at = text.lastIndexOf(format.decimal);
+            const at = decimalPosition(text);
             const integer = digits(at === -1 ? text : text.slice(0, at));
             const fraction = format.decimals > 0 && at !== -1 ? digits(text.slice(at + 1)).slice(0, format.decimals) : '';
 
@@ -141,13 +157,17 @@ export function registerFormComponents(Alpine) {
                 const units = this.parse(this.display);
                 const hidden = this.$refs.value;
 
-                if (hidden.value !== String(units)) {
+                if (String(hidden.value) !== String(units)) {
                     hidden.value = units;
                     hidden.dispatchEvent(new Event('input', { bubbles: true }));
                 }
             },
 
             normalize() {
+                // What the user sees wins: a Livewire re-render may have reset or
+                // replaced the hidden input, and the bound value must follow the text.
+                this.sync();
+
                 const hidden = this.$refs.value;
 
                 this.display = this.format(hidden.value);
