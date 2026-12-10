@@ -76,7 +76,7 @@ The package ships SCSS sources, compiled by your app's Vite. Install `sass` (`np
 );
 ```
 
-Create `resources/js/admin.js` too, which loads the panel's script (modals, confirmation dialog and toasts; it registers Alpine components and relies on the Alpine bundled with Livewire):
+Create `resources/js/admin.js` too, which loads the panel's script (modals, confirmation dialog, toasts and dashboard charts; it registers Alpine components and relies on the Alpine bundled with Livewire; dashboard charts also need Chart.js, see [Chart.js setup](#chartjs-setup)):
 
 ```js
 import '../../vendor/brendonpietro/laravel-admin-panel/resources/js/admin-panel.js';
@@ -805,13 +805,196 @@ Schedule the pruning in `routes/console.php`:
 Schedule::command('admin-panel:spreadsheets-prune')->daily();
 ```
 
+## Dashboard
+
+The panel home (`admin-panel.dashboard`) is a grid of widgets the app declares. Extend `StatWidget`, `ListWidget` or `ChartWidget` (namespace `BrendonPietro\AdminPanel\Dashboard`) and register the classes in a service provider (or list them in `admin-panel.dashboard.widgets`):
+
+```php
+AdminPanel::widgets([SalesThisMonth::class, TodaysDeliveries::class, SalesByMonth::class]);
+```
+
+Each widget sets, as static properties:
+
+| Property | Default | |
+|---|---|---|
+| `$title` | `''` | Translation key, shown through `__()` in the user's language (see below) |
+| `$permission` | `null` | Gate ability needed to see it (e.g. `reports.view`); hidden from users without it |
+| `$columns` | 3 (stat), 6 (list, chart) | Width from large screens up, in columns of 12. Phones: full width; tablets: half (up to 6) or full |
+| `$order` | `0` | Lower first; equal orders keep the registration order (config first) |
+| `$lazy` | `true` | Load after the page with a skeleton (Livewire lazy loading, each widget in its own request) |
+| `$cacheFor` | `null` | Seconds to cache the data (shared by all users, per language and filter; override `cacheKey()` to vary it) |
+| `$pollEvery` | `null` | Seconds between refreshes while the page is open |
+
+Titles, empty messages and filter names are translation keys, like every string of the panel: keep the text in the app's `lang/` files.
+
+When loading throws, the widget shows an error state with a "Try again" button and the exception is reported; the rest of the page is unaffected. If the request loading a lazy widget fails (server error, network, expired session), its skeleton turns into that same error state, and "Try again" repeats the request. An expired session or CSRF token (HTTP 419) on any Livewire request of the panel opens the panel's notice, with a button to reload the page, instead of Livewire's browser dialog. With no widgets (or none the user may see), the home shows a friendly empty state.
+
+Cards in a row of the grid share its height: charts grow into the room, lists keep "View all" at the bottom.
+
+### Stat
+
+A number, with its change against the previous period:
+
+```php
+use BrendonPietro\AdminPanel\Dashboard\Stat;
+use BrendonPietro\AdminPanel\Dashboard\StatWidget;
+
+class SalesThisMonth extends StatWidget
+{
+    protected static string $title = 'sales.this_month';
+    protected static ?string $permission = 'sales.view';
+    protected static ?int $cacheFor = 300;
+
+    protected function stat(): Stat
+    {
+        return Stat::make($this->total(now()))       // cents
+            ->money()                                 // or ->weight() (grams), ->number(), ->percent()
+            ->previous($this->total(now()->subMonth()))
+            ->increaseIsGood()                        // false for costs, late orders…
+            ->description(__('sales.vs_last_month'))
+            ->icon('wallet')
+            ->url(route('orders.index'))              // the whole card becomes a link
+            ->sparkline($this->dailyTotals());        // optional small line, oldest first
+    }
+}
+```
+
+With its strings in the app's lang files:
+
+```php
+// lang/en/sales.php (and lang/pt_BR/sales.php…)
+return [
+    'this_month' => 'Sales this month',
+    'vs_last_month' => 'compared with last month',
+];
+```
+
+If `stat()` adds a sparkline, also set `protected static bool $withSparkline = true;` so the skeleton keeps its room and the card does not grow when it loads.
+
+The change is shown in % with an arrow, green when it is good news and red when it is not. It is relative to the size of the previous value, so it also reads right with negatives (from −100 to −50 is +50%). A previous value of 0 shows "new" instead of a percentage. The formats are the same as the tables' (`R$ 1.234,56`, `1,5 kg`).
+
+### List
+
+```php
+use BrendonPietro\AdminPanel\Dashboard\ListItem;
+use BrendonPietro\AdminPanel\Dashboard\ListWidget;
+
+class TodaysDeliveries extends ListWidget
+{
+    protected static string $title = 'orders.deliveries_today';
+    protected static int $limit = 5;                          // the rest is behind "View all"
+    protected static ?string $emptyMessage = 'orders.no_deliveries_today';
+
+    protected function items(): iterable
+    {
+        return Order::query()->dueToday()->limit(static::$limit)->get()->map(
+            fn (Order $order) => ListItem::make($order->customer_name)
+                ->subtitle($order->summary)
+                ->meta($order->delivery_at->format('H:i'))   // right side: a time, an amount…
+                ->badge(__('orders.ready'), 'success')       // neutral, primary, success, warning, danger, info
+                ->url(route('orders.show', $order)),
+        );
+    }
+
+    protected function viewAllUrl(): ?string
+    {
+        return route('orders.index');
+    }
+}
+```
+
+### Chart
+
+Line, bar (optionally stacked) and doughnut charts, drawn with [Chart.js](https://www.chartjs.org/) from data built in PHP:
+
+```php
+use BrendonPietro\AdminPanel\Dashboard\Chart;
+use BrendonPietro\AdminPanel\Dashboard\ChartWidget;
+
+class SalesByMonth extends ChartWidget
+{
+    protected static string $title = 'sales.by_month';
+    protected static int $columns = 8;
+
+    // Optional: a select in the header that reloads only this widget. The first one is the default.
+    protected function filters(): array
+    {
+        return [
+            '12m' => 'admin-panel::messages.widget_period_12m',
+            '30d' => 'admin-panel::messages.widget_period_30d',
+        ];
+    }
+
+    protected function chart(?string $filter): Chart
+    {
+        return Chart::line()                                  // or Chart::bar()->stacked(), Chart::doughnut()
+            ->labels(['Jan', 'Feb', 'Mar'])
+            ->dataset(__('sales.revenue'), [1250000, 980000, 1430000])
+            ->dataset(__('sales.costs'), [800000, 750000, null], color: 'danger')
+            ->money();                                        // values in cents; or ->weight(), ->number(), ->percent()
+    }
+}
+```
+
+Each dataset has one value per label (`null` leaves a gap). The browser receives `Chart::toArray()`:
+
+```json
+{
+    "type": "line",
+    "stacked": false,
+    "sparkline": false,
+    "locale": "pt-BR",
+    "labels": ["Jan", "Feb", "Mar"],
+    "datasets": [
+        { "label": "Revenue", "data": [1250000, 980000, 1430000], "color": null },
+        { "label": "Costs", "data": [800000, 750000, null], "color": "danger" }
+    ],
+    "format": { "type": "money", "scale": 2, "minDecimals": 2, "maxDecimals": 2, "prefix": "R$ ", "suffix": "" }
+}
+```
+
+Values stay in their unit (cents, grams); the browser divides them by 10^`scale` and formats them with `Intl.NumberFormat` in the app's locale, on the axis and in the tooltips, like the PHP formatter does.
+
+**Colors** come from the theme, never from the script: series take `--ap-chart-1`…`--ap-chart-8` in order (a doughnut colors its slices with them). By default the palette is derived from the theme colors (primary, accent and their shades, secondary, info, success); set your own with `$chart-colors: (#00255f, #f59e0b, …)` in the SCSS `@use … with (…)`. A dataset's `color` pins a palette position (`color: 3`) or a theme color name (`color: 'danger'`).
+
+**Accessibility:** the canvas has an `aria-label` with the title and the chart type, and the same data follows in a visually hidden table. Animations are off for users who prefer reduced motion. Charts fill their card, redraw when it resizes and are destroyed when Livewire replaces them (new filter, navigation).
+
+### Chart.js setup
+
+Chart.js is loaded only on pages that have a chart (a dynamic `import()` from the panel's script, as a separate chunk), and only the line, bar and doughnut parts are registered, so the rest of Chart.js is left out of the bundle. Install it in the app:
+
+```bash
+npm install chart.js
+```
+
+When the package is installed through a Composer **path repository** (a symlink), Vite resolves `chart.js` from the package folder instead of the app. Tell it to use the app's copy in `vite.config.js`:
+
+```js
+export default defineConfig({
+    // ...
+    resolve: {
+        dedupe: ['chart.js'],
+    },
+});
+```
+
+### Threaded servers (Apache mod_php on Windows)
+
+Lazy widgets load in parallel requests. Under a threaded PHP server, such as Apache with mod_php on Windows (Laragon, XAMPP), Laravel's default of copying `.env` into the process environment with `putenv()` is not thread-safe: a request that ends clears those variables while another one is still reading them, and that one runs with the defaults (another session cookie, app key and database), failing with 419, 404 or 500. Keep the values per request by calling, at the top of the app's `bootstrap/app.php`:
+
+```php
+Illuminate\Support\Env::disablePutenv();
+```
+
+Cached configuration (`php artisan config:cache`, as in production) does not read `.env` per request and is not affected; neither is PHP-FPM or `php artisan serve`.
+
 ## Testing
 
 ```bash
 composer test
 composer lint:test
 npm ci && npm run test:scss   # compiles the design system (default and custom theme)
-npm run test:js               # form component scripts (node:test)
+npm run test:js               # form, chart and widget scripts (node:test)
 ```
 
 ## License

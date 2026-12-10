@@ -25,6 +25,10 @@ $info: #0284c7 !default;
 // Extra theme colors the app wants shades and utilities for, e.g. ('brand': #2a9d8f).
 $extra-theme-colors: () !default;
 
+// Colors of chart series, in order (--ap-chart-1, --ap-chart-2…). Empty: derived
+// from the theme colors (see chart-colors() in _functions.scss).
+$chart-colors: () !default;
+
 // Surfaces and text -----------------------------------------------------------
 
 $body-bg: #f5f6f8 !default;

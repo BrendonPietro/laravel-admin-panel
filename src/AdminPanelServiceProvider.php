@@ -19,6 +19,7 @@ use BrendonPietro\AdminPanel\Console\CreateUserCommand;
 use BrendonPietro\AdminPanel\Console\MakeSuperAdminCommand;
 use BrendonPietro\AdminPanel\Console\PruneAuditLogCommand;
 use BrendonPietro\AdminPanel\Console\PruneSpreadsheetsCommand;
+use BrendonPietro\AdminPanel\Dashboard\WidgetRegistry;
 use BrendonPietro\AdminPanel\Feedback\ToastManager;
 use BrendonPietro\AdminPanel\Http\ErrorPage;
 use BrendonPietro\AdminPanel\Http\Middleware\Authenticate;
@@ -83,6 +84,7 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->app->singleton(AuditRegistry::class);
         $this->app->singleton(SettingsRegistry::class);
         $this->app->singleton(ImporterRegistry::class);
+        $this->app->singleton(WidgetRegistry::class);
         $this->app->scoped(Auditor::class);
         $this->app->scoped(SettingsRepository::class);
         $this->app->scoped(PermissionCache::class);

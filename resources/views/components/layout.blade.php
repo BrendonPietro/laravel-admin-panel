@@ -68,6 +68,7 @@
 
     <x-admin-panel::toasts />
     <x-admin-panel::confirm-dialog />
+    <x-admin-panel::session-expired />
 
     @livewireScripts
     {{ $scripts ?? '' }}

@@ -46,8 +46,12 @@ class PermissionCache
         $version = $this->cache->get(self::VERSION_KEY);
 
         if ($version === null) {
-            $version = Str::random(12);
-            $this->cache->forever(self::VERSION_KEY, $version);
+            // Parallel first requests (a dashboard's lazy widgets) agree on one
+            // version: add() only writes when no other request did (atomic in the
+            // stores that support it), the rest read the winner's.
+            $candidate = Str::random(12);
+            $this->cache->add(self::VERSION_KEY, $candidate, now()->addYear());
+            $version = $this->cache->get(self::VERSION_KEY) ?? $candidate;
         }
 
         return $version;

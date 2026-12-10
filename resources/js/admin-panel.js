@@ -5,7 +5,9 @@
  *
  *     import '../../vendor/brendonpietro/laravel-admin-panel/resources/js/admin-panel.js';
  *
- * Alpine comes with Livewire, which the panel layout always loads.
+ * Alpine comes with Livewire, which the panel layout always loads. Dashboard
+ * charts need Chart.js in the app (npm install chart.js); it is imported only
+ * on pages that have a chart (see charts.js).
  *
  * Public API (window.AdminPanel):
  *     AdminPanel.toast('Saved')                          // info
@@ -13,6 +15,11 @@
  *     AdminPanel.confirm({ message, variant: 'danger' }).then((ok) => …)
  *     AdminPanel.openModal('name') / AdminPanel.closeModal('name')
  *     AdminPanel.masks.plate = 'aaa-9*99'               // custom mask, then <x-admin-panel::input mask="plate">
+ *
+ * Failed Livewire requests: a dashboard widget that fails to load shows its
+ * error state (with "Try again"); an expired session (HTTP 419) opens the
+ * panel's notice (modal "admin-panel-session-expired") instead of Livewire's
+ * native confirm. See widgets.js.
  *
  * Browser events (also what Livewire's $this->dispatch() sends):
  *     toast           { type, message, title?, duration? }
@@ -22,6 +29,7 @@
  */
 
 import { mask, masks, registerFormComponents } from './forms.js';
+import { registerLivewireErrorHandling, retryWidget } from './widgets.js';
 
 const TOAST_TYPES = ['success', 'error', 'warning', 'info'];
 
@@ -83,8 +91,35 @@ window.AdminPanel = Object.assign(window.AdminPanel || {}, api);
 
 // Alpine components -----------------------------------------------------------
 
+// Dashboard charts: Chart.js is loaded (a separate chunk) the first time a page has one.
+function registerChartComponent(Alpine) {
+    Alpine.data('apChart', (payload) => {
+        // Kept out of Alpine's reactive data: a proxied Chart instance breaks Chart.js.
+        let chart = null;
+        let destroyed = false;
+
+        return {
+            async init() {
+                const { renderChart } = await import('./charts.js');
+
+                // Removed (filter changed, page left) while Chart.js was loading.
+                if (!destroyed && this.$refs.canvas?.isConnected) {
+                    chart = renderChart(this.$refs.canvas, payload);
+                }
+            },
+
+            destroy() {
+                destroyed = true;
+                chart?.destroy();
+                chart = null;
+            },
+        };
+    });
+}
+
 function registerComponents(Alpine) {
     registerFormComponents(Alpine);
+    registerChartComponent(Alpine);
 
     Alpine.data('apModal', (name, open = false, closeable = true) => ({
         name,
@@ -246,6 +281,29 @@ if (window.Alpine) {
 } else {
     document.addEventListener('alpine:init', () => registerComponents(window.Alpine));
 }
+
+// Failed Livewire requests ------------------------------------------------------
+
+function registerErrorHandling(Livewire) {
+    registerLivewireErrorHandling(Livewire, {
+        onExpired: () => api.openModal('admin-panel-session-expired'),
+        report: (message) => console.error(message),
+    });
+}
+
+if (window.Livewire) {
+    registerErrorHandling(window.Livewire);
+} else {
+    document.addEventListener('livewire:init', () => registerErrorHandling(window.Livewire));
+}
+
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('[data-ap-widget-retry]');
+
+    if (button) {
+        retryWidget(button.closest('.ap-widget'), (element, expression) => window.Alpine.evaluate(element, expression));
+    }
+});
 
 // data-confirm ----------------------------------------------------------------
 //
