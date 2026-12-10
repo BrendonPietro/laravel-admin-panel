@@ -525,7 +525,9 @@ Every field takes `name`, `label`, `hint`, `required` and `value`, and renders t
 ```
 
 - **Input**: any native type (`text`, `email`, `number`, `date`, `time`, `datetime-local`…; date values may be `DateTimeInterface`), with optional `prefix` / `suffix`. Passwords never echo a value.
-- **Masks**: `mask="phone"`, `cpf`, `cnpj`, `cpf-cnpj` and `cep` are built in (Brazilian formats); any other value is an [Alpine mask](https://alpinejs.dev/plugins/mask) pattern (`9` digit, `a` letter, `*` anything). Register your own from JS: `AdminPanel.masks.plate = 'aaa-9*99'` or a function `(input) => pattern`. Values are submitted as shown (with the mask).
+- **Masks**: `mask="phone"`, `cpf`, `cnpj`, `cpf-cnpj` and `cep` are built in (Brazilian formats); any other value is an [Alpine mask](https://alpinejs.dev/plugins/mask) pattern (`9` digit, `a` letter, `*` letter or digit). Register your own from JS: `AdminPanel.masks.plate = 'aaa-9*99'` or a function `(input) => pattern`. Values are submitted as shown (with the mask).
+  - `phone` drops the country code or a trunk 0 before masking, as numbers are often pasted: `+55 19 97119-3794`, `5519971193794` and `019 97119-3794` all become `(19) 97119-3794` (eleven digits starting with 55 are kept: 55 is also an area code). On the server, `BrendonPietro\AdminPanel\Formatting\Phone::digits()` applies the same rule and `Phone::format()` masks stored digits; phone settings use both.
+  - `cnpj` and `cpf-cnpj` accept the alphanumeric CNPJ issued from July 2026 (`12.ABC.345/01DE-35`, letters in the first 12 characters, numeric check digits), turn letters into capitals while typing, and use the regular keyboard (a numeric one has no letters).
 - **Textarea**: `autosize` grows with the content; `counter` shows `count/maxlength`.
 - **Toggle**: a `role="switch"` checkbox that also sends `unchecked-value` (default `0`) when off.
 

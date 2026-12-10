@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { mask, registerFormComponents, scaledNumber, selectedList } from '../../resources/js/forms.js';
+import { mask, registerFormComponents, registerInputNormalizers, scaledNumber, selectedList, withoutPhonePrefix } from '../../resources/js/forms.js';
 
 // Minimal stand-in for Alpine: keeps the component factories, lets a test re-run
 // effects after changing a "model" value, like Alpine's reactivity would, and
@@ -201,8 +201,71 @@ test('masks resolve presets, dynamic presets and raw patterns', () => {
     assert.equal(mask('phone', '(19) 9876-5432'), '(99) 9999-99999');
     assert.equal(mask('phone', '(19) 98765-4321'), '(99) 99999-9999');
     assert.equal(mask('cpf-cnpj', '123.456.789-01'), '999.999.999-999');
-    assert.equal(mask('cpf-cnpj', '12.345.678/0001-99'), '99.999.999/9999-99');
+    assert.equal(mask('cpf-cnpj', '12.345.678/0001-99'), '**.***.***/****-99');
     assert.equal(mask('aa-999', ''), 'aa-999');
+});
+
+test('phone fields drop the country code and a trunk zero before the mask', () => {
+    const cases = {
+        '+55 19 97119-3794': '19971193794',
+        '5519971193794': '19971193794',
+        '019 97119-3794': '19971193794',
+        '551932345678': '1932345678',
+        // Typed or pasted without them: left for the mask.
+        '(19) 3234-5678': '(19) 3234-5678',
+        '(19) 97119-3794': '(19) 97119-3794',
+        // 55 is also an area code.
+        '(55) 99999-0000': '(55) 99999-0000',
+        '': '',
+    };
+
+    for (const [text, expected] of Object.entries(cases)) {
+        assert.equal(withoutPhonePrefix(text), expected, text);
+    }
+
+    // What the mask makes of the result.
+    assert.equal(mask('phone', withoutPhonePrefix('+55 19 97119-3794')), '(99) 99999-9999');
+    assert.equal(mask('phone', withoutPhonePrefix('(19) 3234-5678')), '(99) 9999-99999');
+});
+
+test('inputs with data-ap-normalize are rewritten before their own listeners run', () => {
+    let listener = null;
+    let capture = null;
+    const target = { addEventListener: (type, callback, useCapture) => ((listener = callback), (capture = useCapture)) };
+
+    registerInputNormalizers(target);
+    assert.equal(capture, true);
+
+    const field = (value, normalize, selection = [value.length, value.length]) => ({
+        value,
+        dataset: normalize ? { apNormalize: normalize } : {},
+        selectionStart: selection[0],
+        selectionEnd: selection[1],
+        setSelectionRange(start, end) {
+            this.selectionStart = start;
+            this.selectionEnd = end;
+        },
+    });
+
+    const phone = field('+55 19 97119-3794', 'phone');
+    listener({ target: phone });
+    assert.equal(phone.value, '19971193794');
+
+    const cnpj = field('12.abc.3', 'uppercase', [4, 4]);
+    listener({ target: cnpj });
+    assert.equal(cnpj.value, '12.ABC.3');
+    assert.equal(cnpj.selectionStart, 4, 'upper case keeps the caret');
+
+    const other = field('+55 19', undefined);
+    listener({ target: other });
+    assert.equal(other.value, '+55 19', 'inputs without the attribute are left alone');
+});
+
+test('cnpj masks accept the alphanumeric CNPJ', () => {
+    assert.equal(mask('cnpj', ''), '**.***.***/****-99');
+    assert.equal(mask('cpf-cnpj', '12.ABC'), '**.***.***/****-99', 'a letter means CNPJ');
+    assert.equal(mask('cpf-cnpj', '12abc34501de35'), '**.***.***/****-99');
+    assert.equal(mask('cpf-cnpj', '529.982.247-25'), '999.999.999-999');
 });
 
 test('select values are normalized to lists of strings', () => {

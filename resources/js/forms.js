@@ -4,16 +4,80 @@
  */
 
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
+const alphanumerics = (value) => String(value ?? '').replace(/[^0-9a-z]/gi, '');
 
-// Masks for x-mask:dynamic. A string is an Alpine mask pattern (9 digit, a letter, * any);
+// CNPJs issued from July 2026 may have letters in the first 12 characters
+// (12.ABC.345/01DE-35); the check digits stay numeric.
+const CNPJ = '**.***.***/****-99';
+
+// Masks for x-mask:dynamic. A string is an Alpine mask pattern (9 digit, a letter, * letter or digit);
 // a function receives the current input and returns the pattern.
 export const masks = {
     phone: (input) => (digits(input).length > 10 ? '(99) 99999-9999' : '(99) 9999-99999'),
     cpf: '999.999.999-99',
-    cnpj: '99.999.999/9999-99',
-    'cpf-cnpj': (input) => (digits(input).length > 11 ? '99.999.999/9999-99' : '999.999.999-999'),
+    cnpj: CNPJ,
+    'cpf-cnpj': (input) => {
+        const characters = alphanumerics(input);
+
+        return /[a-z]/i.test(characters) || characters.length > 11 ? CNPJ : '999.999.999-999';
+    },
     cep: '99999-999',
 };
+
+// A phone number without the country code or a trunk 0, as numbers are often
+// pasted: "+55 19 97119-3794", "5519971193794" and "019 97119-3794" become
+// "19971193794". Eleven digits starting with 55 are kept (55 is also an area
+// code). Anything else is returned as typed. Same rule as Phone::digits().
+export function withoutPhonePrefix(text) {
+    const value = String(text ?? '');
+    const numbers = digits(value);
+
+    if (/^\s*\+\s*55/.test(value) || (numbers.startsWith('55') && (numbers.length === 12 || numbers.length === 13))) {
+        return numbers.slice(2);
+    }
+
+    return numbers.startsWith('0') ? numbers.replace(/^0+/, '') : value;
+}
+
+// Rewrites what is typed or pasted in inputs with data-ap-normalize before
+// their mask formats it.
+export const inputNormalizers = {
+    phone: withoutPhonePrefix,
+    uppercase: (text) => String(text ?? '').toUpperCase(),
+};
+
+// The listener is on the document, in the capture phase, so it runs before the
+// input's own listeners (the mask's included).
+export function registerInputNormalizers(target) {
+    target.addEventListener(
+        'input',
+        (event) => {
+            const input = event.target;
+            const normalize = inputNormalizers[input?.dataset?.apNormalize];
+
+            if (!normalize) {
+                return;
+            }
+
+            const value = normalize(input.value);
+
+            if (value === input.value) {
+                return;
+            }
+
+            const sameLength = value.length === input.value.length;
+            const [start, end] = [input.selectionStart, input.selectionEnd];
+
+            input.value = value;
+
+            // Upper case keeps the caret where it was; a removed prefix leaves it at the end.
+            if (sameLength && start !== null && start !== undefined) {
+                input.setSelectionRange(start, end);
+            }
+        },
+        true,
+    );
+}
 
 export function mask(name, input) {
     const pattern = masks[name] ?? name;

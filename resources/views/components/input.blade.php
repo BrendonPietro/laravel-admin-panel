@@ -10,7 +10,7 @@
     'value' => null,
     'prefix' => null,
     'suffix' => null,
-    // A preset (phone, cpf, cnpj, cpf-cnpj, cep, or one registered in AdminPanel.masks) or a pattern: 9 digit, a letter, * any.
+    // A preset (phone, cpf, cnpj, cpf-cnpj, cep, or one registered in AdminPanel.masks) or a pattern: 9 digit, a letter, * letter or digit.
     'mask' => null,
     'required' => false,
     'inputClass' => null,
@@ -34,7 +34,9 @@
     $inputMode = match (true) {
         $mask === null => null,
         $mask === 'phone' => 'tel',
-        in_array($mask, ['cpf', 'cnpj', 'cpf-cnpj', 'cep'], true) => 'numeric',
+        // CNPJs may have letters, which numeric keyboards don't show.
+        in_array($mask, ['cpf', 'cep'], true) => 'numeric',
+        in_array($mask, ['cnpj', 'cpf-cnpj'], true) => null,
         (bool) preg_match('/^[9\W]+$/', $mask) => 'numeric',
         default => null,
     };
@@ -46,6 +48,12 @@
             'type' => $type,
             'required' => $required ?: null,
             'inputmode' => $inputMode,
+            // Rewritten before the mask: phones without +55 or a trunk 0, CNPJ letters in upper case.
+            'data-ap-normalize' => match ($mask) {
+                'phone' => 'phone',
+                'cnpj', 'cpf-cnpj' => 'uppercase',
+                default => null,
+            },
             'x-mask:dynamic' => $mask !== null ? 'AdminPanel.mask('.\Illuminate\Support\Js::from($mask).', $input)' : null,
         ]))
         ->class(['ap-input', $inputClass]);

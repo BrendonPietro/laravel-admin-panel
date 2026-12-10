@@ -146,19 +146,27 @@ class SettingsTest extends TestCase
             ->set('values.store.whatsapp', '1')
             ->set('values.store.phone', '(19) 9999-999')
             ->call('save')
-            ->assertHasErrors(['values.store.phone' => 'regex']);
+            ->assertHasErrors('values.store.phone');
 
         $component->set('values.store.phone', '(19) 99999-0000')->call('save')->assertHasNoErrors()
             ->assertSet('values.store.phone', '(19) 99999-0000');
 
         $this->assertSame('19999990000', settings('store.phone'));
 
+        // Pasted with the country code or a trunk 0, as WhatsApp shares numbers.
+        foreach ([['+55 19 97119-3794', '19971193794'], ['5519971193794', '19971193794'], ['019 97119-3794', '19971193794'], ['(19) 3234-5678', '1932345678']] as [$typed, $stored]) {
+            $component->set('values.store.phone', $typed)->call('save')->assertHasNoErrors();
+            $this->assertSame($stored, settings('store.phone'), $typed);
+        }
+
+        $component->set('values.store.phone', '+55 19 9711-937')->call('save')->assertHasErrors('values.store.phone');
+
         settings()->set('store.phone', '1933334444');
         $this->assertSame('1933334444', settings('store.phone'));
         Livewire::test(SettingsForm::class)->assertSet('values.store.phone', '(19) 3333-4444');
 
         $changes = app(AuditPresenter::class)->changes(AuditLog::query()->latest('id')->first());
-        $this->assertSame(['(19) 99999-0000', '(19) 3333-4444'], [$changes[0]['before'], $changes[0]['after']]);
+        $this->assertSame(['(19) 3234-5678', '(19) 3333-4444'], [$changes[0]['before'], $changes[0]['after']]);
     }
 
     public function test_setting_names_and_types_are_checked(): void

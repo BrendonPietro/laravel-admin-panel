@@ -2,8 +2,10 @@
 
 namespace BrendonPietro\AdminPanel\Settings;
 
+use BrendonPietro\AdminPanel\Formatting\Phone;
 use BrendonPietro\AdminPanel\Tables\Column;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
@@ -159,8 +161,12 @@ class SettingDefinition
     {
         $base = match ($this->type) {
             'text' => ['nullable', 'string', $this->multiline ? 'max:10000' : 'max:255'],
-            // 10 or 11 digits, typed with or without the mask.
-            'phone' => ['nullable', 'string', 'max:20', 'regex:/^\D*(?:\d\D*){10,11}$/'],
+            // 10 or 11 digits once the mask, +55 or a trunk 0 are removed: the digits that are stored.
+            'phone' => ['nullable', 'string', 'max:25', function (string $attribute, mixed $value, Closure $fail): void {
+                if (! in_array(strlen(Phone::digits((string) $value)), [10, 11], true)) {
+                    $fail('validation.regex')->translate();
+                }
+            }],
             'number' => ['nullable', 'numeric'],
             'boolean' => ['boolean'],
             'money' => ['nullable', 'integer'],
@@ -210,7 +216,7 @@ class SettingDefinition
 
         return match ($this->type) {
             'text', 'select' => (string) $value,
-            'phone' => preg_replace('/\D/', '', (string) $value) ?: null,
+            'phone' => Phone::digits((string) $value) ?: null,
             'number' => is_numeric($value) ? $value + 0 : null,
             'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
             'money', 'weight' => (int) $value,
@@ -268,12 +274,6 @@ class SettingDefinition
      */
     public static function formatPhone(string $digits): string
     {
-        $digits = preg_replace('/\D/', '', $digits) ?? '';
-
-        return match (strlen($digits)) {
-            10 => sprintf('(%s) %s-%s', substr($digits, 0, 2), substr($digits, 2, 4), substr($digits, 6)),
-            11 => sprintf('(%s) %s-%s', substr($digits, 0, 2), substr($digits, 2, 5), substr($digits, 7)),
-            default => $digits,
-        };
+        return Phone::format($digits);
     }
 }

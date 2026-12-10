@@ -60,13 +60,16 @@ class FormComponentsTest extends TestCase
             <x-admin-panel::input name="phone" mask="phone" />
             <x-admin-panel::input name="zip" mask="cep" />
             <x-admin-panel::input name="code" mask="aa-999" />
+            <x-admin-panel::input name="document" mask="cpf-cnpj" />
             BLADE));
 
         $this->assertStringContainsString('<div class="ap-input-group"> <span class="ap-input-group__addon">https://</span>', $html);
         $this->assertStringContainsString('<span class="ap-input-group__addon">.com</span>', $html);
         $this->assertStringContainsString('type="date" name="delivery" id="ap-field-delivery" value="2026-12-24"', $html);
         $this->assertStringContainsString('value="2026-12-24T15:30"', $html);
-        $this->assertStringContainsString('inputmode="tel" x-mask:dynamic="AdminPanel.mask(&#039;phone&#039;, $input)"', $html);
+        // Phones drop +55 or a trunk 0 before the mask; CNPJs may have letters, so no numeric keyboard.
+        $this->assertStringContainsString('inputmode="tel" data-ap-normalize="phone" x-mask:dynamic="AdminPanel.mask(&#039;phone&#039;, $input)"', $html);
+        $this->assertStringContainsString('<input class="ap-input" type="text" data-ap-normalize="uppercase" x-mask:dynamic="AdminPanel.mask(&#039;cpf-cnpj&#039;, $input)" name="document"', $html);
         $this->assertStringContainsString('inputmode="numeric" x-mask:dynamic="AdminPanel.mask(&#039;cep&#039;, $input)"', $html);
         $this->assertStringContainsString('<input class="ap-input" type="text" x-mask:dynamic="AdminPanel.mask(&#039;aa-999&#039;, $input)"', $html);
     }
