@@ -12,6 +12,9 @@
     // Row title, ":number" is replaced by the position.
     'itemLabel' => null,
     'addLabel' => null,
+    // Texts naming what the rows are, by key: item, add, remove, up, down, empty,
+    // added, removed (":number" is the row position), e.g. ['add' => 'Add address'].
+    'labels' => [],
 ])
 
 @php
@@ -24,15 +27,19 @@
         ->values()
         ->all();
 
-    $labels = [
+    $texts = array_merge([
         'item' => $itemLabel ?? __('admin-panel::messages.repeater_item', ['number' => ':number']),
+        'add' => $addLabel ?? __('admin-panel::messages.repeater_add'),
         'remove' => __('admin-panel::messages.repeater_remove', ['number' => ':number']),
         'up' => __('admin-panel::messages.repeater_move_up', ['number' => ':number']),
         'down' => __('admin-panel::messages.repeater_move_down', ['number' => ':number']),
+        'empty' => __('admin-panel::messages.repeater_empty'),
         'added' => __('admin-panel::messages.repeater_added'),
         'removed' => __('admin-panel::messages.repeater_removed'),
         'moved' => __('admin-panel::messages.moved_to', ['position' => ':position']),
-    ];
+    ], array_filter((array) $labels, fn ($text) => $text !== null && $text !== ''));
+
+    $labels = collect($texts)->except(['add', 'empty'])->all();
 @endphp
 
 <x-admin-panel::field :field="$field" :label="$label" :hint="$hint" :label-for="false" :class="$attributes->get('class')">
@@ -82,12 +89,12 @@
             </template>
         </ol>
 
-        <p class="ap-repeater__empty" x-show="rows.length === 0" @if (count($rows)) x-cloak @endif>{{ __('admin-panel::messages.repeater_empty') }}</p>
+        <p class="ap-repeater__empty" x-show="rows.length === 0" @if (count($rows)) x-cloak @endif>{{ $texts['empty'] }}</p>
 
         <div class="ap-repeater__footer">
             <button type="button" class="ap-btn ap-btn--outline ap-btn--sm" x-ref="add" x-bind:disabled="max !== null && rows.length >= max" x-on:click="add()">
                 <x-admin-panel::icon name="plus" size="sm" />
-                {{ $addLabel ?? __('admin-panel::messages.repeater_add') }}
+                {{ $texts['add'] }}
             </button>
         </div>
 
