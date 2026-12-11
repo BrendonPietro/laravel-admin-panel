@@ -2,7 +2,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { mask, registerFormComponents, registerInputNormalizers, scaledNumber, selectedList, withoutPhonePrefix } from '../../resources/js/forms.js';
+import {
+    checkFiles,
+    mask,
+    ranAppAction,
+    registerFormComponents,
+    registerInputNormalizers,
+    registerLivewireErrorFocus,
+    scaledNumber,
+    selectedList,
+    withoutPhonePrefix,
+} from '../../resources/js/forms.js';
 
 // Minimal stand-in for Alpine: keeps the component factories, lets a test re-run
 // effects after changing a "model" value, like Alpine's reactivity would, and
@@ -370,4 +380,213 @@ test('fields without a bound model keep working', async () => {
 
     assert.equal(field.display, '1,5');
     assert.equal(field.modelEffect, null);
+});
+
+// Livewire mode of the repeater and the image upload -------------------------------
+
+const file = (name, size = 1000, type = 'image/jpeg') => ({ name, size, type });
+const rules = { mimes: ['jpg', 'png'], maxSize: 2000 };
+
+test('picked files are checked for type, size and room before going up', () => {
+    const { accepted, rejected } = checkFiles(
+        [file('cake.JPG'), file('photo.jpeg'), file('notes.pdf', 10, 'application/pdf'), file('fake.png', 10, 'text/plain'), file('big.png', 5000, 'image/png'), file('last.png', 10, 'image/png')],
+        { ...rules, room: 2 },
+    );
+
+    assert.deepEqual(accepted.map((item) => item.name), ['cake.JPG', 'photo.jpeg']);
+    assert.deepEqual(
+        rejected.map(({ file: item, reason }) => [item.name, reason]),
+        [['notes.pdf', 'type'], ['fake.png', 'type'], ['big.png', 'size'], ['last.png', 'count']],
+    );
+});
+
+test('without a limit every valid file goes up, and a missing browser type is not held against it', () => {
+    const { accepted, rejected } = checkFiles([file('a.png', 10, ''), file('b.png', 10, 'image/png')], rules);
+
+    assert.equal(accepted.length, 2);
+    assert.equal(rejected.length, 0);
+});
+
+test('only actions of the app move the focus to the first error', () => {
+    assert.equal(ranAppAction([{ method: 'save' }]), true);
+    assert.equal(ranAppAction([{ method: 'repeaterAdd' }, { method: 'imageRemove' }, { method: '_finishUpload' }, { method: '$refresh' }]), false);
+    assert.equal(ranAppAction([]), false);
+    assert.equal(ranAppAction(undefined), false);
+});
+
+function fakeLivewire() {
+    const interceptors = [];
+
+    return {
+        interceptMessage: (callback) => interceptors.push(callback),
+        // Runs a request through the interceptors: success, then morph.
+        send(message) {
+            const morphed = [];
+
+            interceptors.forEach((callback) => callback({
+                message,
+                onSuccess: (success) => success({ onMorphed: (done) => morphed.push(done) }),
+            }));
+            morphed.forEach((done) => done());
+        },
+    };
+}
+
+function focusable(name) {
+    return { name, focused: false, focus() { this.focused = true; } };
+}
+
+test('after a save with errors the first invalid field gets the focus', () => {
+    const previous = { document: globalThis.document, raf: globalThis.requestAnimationFrame };
+    const field = focusable('items.1.quantity');
+    const selectors = [];
+    const root = { querySelector: (selector) => (selectors.push(selector), field) };
+
+    globalThis.document = { activeElement: null };
+    globalThis.requestAnimationFrame = (callback) => callback();
+
+    try {
+        const livewire = fakeLivewire();
+
+        registerLivewireErrorFocus(livewire);
+
+        // Field updates and the panel's own row actions leave the focus alone.
+        livewire.send({ calls: [{ method: 'repeaterAdd' }], component: { el: root, snapshot: { memo: { errors: { x: ['y'] } } } } });
+        assert.equal(field.focused, false);
+
+        // A save without errors too.
+        livewire.send({ calls: [{ method: 'save' }], component: { el: root, snapshot: { memo: { errors: {} } } } });
+        assert.equal(field.focused, false);
+
+        livewire.send({ calls: [{ method: 'save' }], component: { el: root, snapshot: { memo: { errors: { 'items.1.quantity': ['Required'] } } } } });
+        assert.equal(field.focused, true);
+        assert.deepEqual(selectors, ['[aria-invalid="true"]:not([type=hidden])']);
+
+        // Already on an invalid field (fixing it): the focus stays there.
+        const other = focusable('other');
+        const current = { closest: () => ({}) };
+
+        globalThis.document = { activeElement: current };
+        livewire.send({ calls: [{ method: 'save' }], component: { el: { querySelector: () => other }, snapshot: { memo: { errors: { a: ['b'] } } } } });
+        assert.equal(other.focused, false);
+    } finally {
+        globalThis.document = previous.document;
+        globalThis.requestAnimationFrame = previous.raf;
+    }
+});
+
+test('the Livewire upload sends files one at a time, with progress, and names each refusal', async () => {
+    const Alpine = fakeAlpine();
+    const previous = { create: URL.createObjectURL, revoke: URL.revokeObjectURL, raf: globalThis.requestAnimationFrame };
+
+    URL.createObjectURL = (item) => `blob:${item.name}`;
+    URL.revokeObjectURL = () => {};
+    globalThis.requestAnimationFrame = (callback) => callback();
+    registerFormComponents(Alpine);
+
+    try {
+        const upload = Alpine.components.apLivewireImageUpload({
+            model: 'photos',
+            multiple: true,
+            max: 3,
+            maxSize: 2000,
+            mimes: ['jpg', 'png'],
+            labels: { type: ':name: type', size: ':name: size', count: ':name: count', failed: ':name: failed', added: 'Added: :count' },
+        });
+        const sent = [];
+        let running = 0;
+        let overlapped = false;
+        const progress = [];
+
+        // One image is already in the list.
+        upload.$el = { querySelectorAll: () => [{ dataset: { key: 'saved' } }], querySelector: () => null };
+        upload.$nextTick = (callback) => callback();
+        upload.$wire = {
+            upload(name, item, finish, error, onProgress) {
+                overlapped ||= running > 0;
+                running++;
+                sent.push([name, item.name]);
+                onProgress({ detail: { progress: 40 } });
+                progress.push(upload.uploads.find((entry) => entry.name === item.name)?.progress);
+                setTimeout(() => {
+                    running--;
+                    item.name === 'broken.png' ? error() : finish();
+                });
+            },
+        };
+        upload.init();
+
+        await upload.add([file('cake.jpg'), file('broken.png', 10, 'image/png'), file('third.png', 10, 'image/png'), file('notes.pdf', 10, 'application/pdf')]);
+
+        assert.deepEqual(sent, [['photos', 'cake.jpg'], ['photos', 'broken.png']], 'two fit next to the saved image');
+        assert.equal(overlapped, false, 'one upload at a time');
+        assert.deepEqual(progress, [40, 40]);
+        assert.deepEqual(upload.errors, ['third.png: count', 'notes.pdf: type', 'broken.png: failed']);
+        assert.deepEqual(upload.uploads, [], 'finished uploads leave the pending list');
+        assert.equal(upload.announcement, '', 'nothing new reached the list (the fake server keeps the saved image only)');
+    } finally {
+        URL.createObjectURL = previous.create;
+        URL.revokeObjectURL = previous.revoke;
+        globalThis.requestAnimationFrame = previous.raf;
+    }
+});
+
+test('a single-image Livewire upload sends only the first file picked', async () => {
+    const Alpine = fakeAlpine();
+    const previous = { create: URL.createObjectURL, raf: globalThis.requestAnimationFrame };
+
+    URL.createObjectURL = (item) => `blob:${item.name}`;
+    globalThis.requestAnimationFrame = (callback) => callback();
+    registerFormComponents(Alpine);
+
+    try {
+        const upload = Alpine.components.apLivewireImageUpload({ model: 'cover', multiple: false, max: 1, maxSize: 2000, mimes: ['jpg'], labels: { added: 'Added: :count' } });
+        const sent = [];
+        let items = [];
+
+        upload.$el = { querySelectorAll: () => items, querySelector: () => null };
+        upload.$nextTick = (callback) => callback();
+        // The server keeps the file: the redrawn list shows it.
+        upload.$wire = { upload: (name, item, finish) => (sent.push(item.name), (items = [{ dataset: { key: 'new' } }]), finish()) };
+        upload.init();
+
+        await upload.add([file('one.jpg'), file('two.jpg')]);
+
+        assert.deepEqual(sent, ['one.jpg']);
+        assert.deepEqual(upload.errors, []);
+        assert.equal(upload.announcement, 'Added: 1');
+    } finally {
+        URL.createObjectURL = previous.create;
+        globalThis.requestAnimationFrame = previous.raf;
+    }
+});
+
+test('the Livewire repeater sends the row actions with the row key', async () => {
+    const Alpine = fakeAlpine();
+
+    registerFormComponents(Alpine);
+
+    const repeater = Alpine.components.apLivewireRepeater({ model: 'items', labels: { added: 'Added', removed: 'Removed', moved: 'Moved to :position' } });
+    const calls = [];
+    const rows = [{ dataset: { key: 'a' }, querySelector: () => null }, { dataset: { key: 'b' }, querySelector: () => null }];
+
+    repeater.$el = { querySelectorAll: () => rows };
+    repeater.$refs = { add: focusable('add') };
+    repeater.$nextTick = (callback) => callback();
+    repeater.$wire = {
+        repeaterAdd: async (...args) => calls.push(['add', ...args]),
+        repeaterRemove: async (...args) => calls.push(['remove', ...args]),
+        repeaterMove: async (...args) => calls.push(['move', ...args]),
+    };
+    repeater.init();
+
+    repeater.add();
+    await tick();
+    repeater.move('b', -1, 'up');
+    await tick();
+    repeater.remove('a');
+    await tick();
+
+    assert.deepEqual(calls, [['add', 'items'], ['move', 'items', 'b', -1], ['remove', 'items', 'a']]);
+    assert.equal(repeater.announcement, 'Removed');
 });

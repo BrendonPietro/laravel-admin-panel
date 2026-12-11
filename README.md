@@ -567,7 +567,7 @@ Both store integers in the minor unit (cents, grams), so values never go through
 />
 ```
 
-Shows previews of saved and new images; the user adds files (button or drag and drop), removes them and sets the order by dragging or with the arrow buttons (the first one is marked as the cover). Use it in a regular `multipart/form-data` form (`:multiple="false"` for a single image). Validate the files as usual (`'photos.*' => ['image', 'max:4096']`) and read the result in the chosen order:
+Shows previews of saved and new images; the user adds files (button or drag and drop), removes them and sets the order by dragging or with the arrow buttons (the first one is marked as the cover). Use it in a regular `multipart/form-data` form (`:multiple="false"` for a single image); for Livewire, see [Image upload in Livewire](#image-upload-in-livewire). Validate the files as usual (`'photos.*' => ['image', 'max:4096']`) and read the result in the chosen order:
 
 ```php
 use BrendonPietro\AdminPanel\Forms\UploadedImages;
@@ -606,7 +606,7 @@ $product->photos()->whereKey($images->removed())->delete();
 </x-admin-panel::repeater>
 ```
 
-Inside a repeater, fields take `row="column"` instead of `name`: they are submitted as `items[0][quantity]`, `items[1][quantity]`… and show the errors of `items.N.quantity` on the right row. Rows can be added, removed (down to `min`) and reordered by dragging the handle or with the arrow buttons; changes are announced to screen readers. `input`, `textarea`, `toggle`, `select`, `currency` and `weight` work in rows. The repeater is meant for regular forms (see [Forms in Livewire](#forms-in-livewire)).
+Inside a repeater, fields take `row="column"` instead of `name`: they are submitted as `items[0][quantity]`, `items[1][quantity]`… and show the errors of `items.N.quantity` on the right row. Rows can be added, removed (down to `min`) and reordered by dragging the handle or with the arrow buttons; changes are announced to screen readers. `input`, `textarea`, `toggle`, `select`, `currency` and `weight` work in rows. For Livewire, see [Repeater in Livewire](#repeater-in-livewire).
 
 The buttons and announcements say "item" by default. Name the rows with `labels`, one text per key (`item`, `add`, `remove`, `up`, `down`, `empty`, `added`, `removed`; `:number` is the row position). Each text is given whole, so languages that inflect words keep their agreement; keys left out keep the defaults, and `item-label` / `add-label` still work:
 
@@ -643,7 +643,118 @@ public function updatedProductId(): void
 <x-admin-panel::currency name="price" label="Price" wire:model="price" />
 ```
 
-**Pending:** the image upload and the repeater do not support Livewire yet (`wire:model`, `WithFileUploads`, server-side changes to the rows). They will be added with their first Livewire use; until then use them in regular forms, and loop over arrays with `wire:model="items.{{ $index }}.quantity"` in components.
+#### Repeater in Livewire
+
+Give the repeater `model` (the property holding the rows) and loop over the rows yourself with `<x-admin-panel::repeater.row>`. The component uses `WithRepeaters` and marks the property with `#[Repeater]`:
+
+```php
+use BrendonPietro\AdminPanel\Livewire\Attributes\Repeater;
+use BrendonPietro\AdminPanel\Livewire\Concerns\WithRepeaters;
+
+class OrderForm extends Component
+{
+    use WithRepeaters;
+
+    #[Repeater(
+        min: 1,
+        max: 20,
+        blank: ['product_id' => '', 'quantity' => 1, 'price' => 0, 'total' => 0],
+        casts: ['product_id' => 'int', 'quantity' => 'int', 'price' => 'int', 'total' => 'int'],
+    )]
+    public array $items = [];
+
+    public function mount(Order $order): void
+    {
+        $this->items = $order->items->map->only(['product_id', 'quantity', 'price', 'total'])->all();
+    }
+
+    // A field of a row changed (wire:model), or a row was added ($field is then null).
+    protected function updatedRepeaterRow(string $repeater, string $key, ?string $field): void
+    {
+        $row = $this->items[$key];
+        $this->items[$key]['total'] = (int) $row['quantity'] * (int) $row['price'];
+    }
+
+    public function save(): void
+    {
+        $this->validate(['items.*.product_id' => ['required'], 'items.*.quantity' => ['required', 'integer', 'min:1']]);
+
+        $this->order->items()->createMany($this->repeaterRows('items')); // a plain list, in order
+    }
+}
+```
+
+```blade
+<x-admin-panel::repeater model="items" label="Items" :labels="['item' => 'Item :number', 'add' => 'Add item']">
+    @foreach ($items as $key => $item)
+        <x-admin-panel::repeater.row :key="$key">
+            <div class="ap-grid">
+                <x-admin-panel::select class="ap-col-md-6" name="items.{{ $key }}.product_id" wire:model.live="items.{{ $key }}.product_id" label="Product" :options="$products" />
+                <x-admin-panel::input class="ap-col-md-2" name="items.{{ $key }}.quantity" wire:model.live.debounce.400ms="items.{{ $key }}.quantity" type="number" label="Qty" />
+                <x-admin-panel::currency class="ap-col-md-4" name="items.{{ $key }}.price" wire:model.blur="items.{{ $key }}.price" label="Price" />
+            </div>
+            <x-slot:summary>Total: {{ money($item['total']) }}</x-slot:summary>
+        </x-admin-panel::repeater.row>
+    @endforeach
+
+    <x-slot:footer>Order total: {{ money(array_sum(array_column($items, 'total'))) }}</x-slot:footer>
+</x-admin-panel::repeater>
+```
+
+- The rows are keyed by a UUID (`[key => row]`, in display order). Fields bind `items.{key}.column`, so their paths never change when rows are added, removed or reordered (arrow buttons or dragging; the drag uses Alpine `x-sort` because `wire:sort:item` only takes numeric keys): rows don't get mixed up and the user keeps what they typed and the focus. A plain list set in `mount()` or later gets its keys automatically.
+- Pick the sync per field: `wire:model.live` (with `.debounce` for typing) to recalculate as the user types, `.blur` to wait until they leave the field, plain `wire:model` to send with the next action.
+- `updatedRepeaterRow()` is where the derived values of a row are worked out on the server. Show them in the row's `summary` slot and totals in the repeater's `footer` slot.
+- Give each field `name="items.{key}.column"` so it shows the error of that row and column; errors stay on their row when rows move, and leave with a removed row. Validate with `items.*.column` rules as usual.
+- Rows are added, removed and reordered by the repeater actions only: the browser can change the fields of existing rows, never the list itself. After an action of the component (e.g. `save`) fails validation, the focus goes to the first invalid field of the component; the panel's own row and image actions don't move it.
+- `#[Repeater]` options: `min` (blank rows are added up to it and rows can't be removed below it), `max`, `blank` (values of a new row), `initialRow` (start with one blank row when the list is empty) and `casts`. The limits are enforced on the server.
+- `casts` (field => `int`, `float`, `string` or `bool`): the browser sends every field as a string (`"10000"`), so without a cast an edited field and one that was never touched reach the app with different types. Declared fields are cast on mount, after each change (before `updatedRepeaterRow()` runs) and in `repeaterRows()`. An empty value becomes `null`; a value that can't be read as the type (`"2.5"` for `int`, `"abc"`) is kept as it is, so your validation rules refuse it instead of it being silently rounded. Cast the number inputs (`scaled-number`, `currency`) to `int`: they send whole numbers in the smallest unit.
+- The `labels`, `item-label`, `add-label` and `sortable` props work as in regular forms.
+
+#### Image upload in Livewire
+
+Give the upload `model` and use `WithImageUploads` (which brings Livewire's `WithFileUploads`). The limit, size and types come from the `#[ImageUpload]` attribute and are checked on the server for every file:
+
+```php
+use BrendonPietro\AdminPanel\Livewire\Attributes\ImageUpload;
+use BrendonPietro\AdminPanel\Livewire\Concerns\WithImageUploads;
+
+class ProductForm extends Component
+{
+    use WithImageUploads;
+
+    #[ImageUpload(max: 8, maxSize: 4096, mimes: ['jpg', 'jpeg', 'png', 'webp'])]
+    public array $photos = [];
+
+    public function mount(Product $product): void
+    {
+        $this->fillImages('photos', $product->photos->map(fn ($photo) => ['id' => $photo->id, 'url' => $photo->url, 'alt' => $photo->alt]));
+    }
+
+    public function save(): void
+    {
+        $images = $this->uploadedImages('photos'); // the same UploadedImages as in regular forms
+
+        foreach ($images->items() as $position => $item) {
+            $item instanceof UploadedFile // a Livewire TemporaryUploadedFile
+                ? $this->product->photos()->create(['path' => $item->store('photos'), 'position' => $position])
+                : $this->product->photos()->whereKey($item)->update(['position' => $position]);
+        }
+
+        $this->product->photos()->whereKey($images->removed())->delete();
+
+        $this->resetImages('photos'); // empties the list and deletes the temporary files left
+    }
+}
+```
+
+```blade
+<x-admin-panel::image-upload model="photos" label="Photos" />
+```
+
+- Files go up one at a time, each with a preview and a progress bar. A file of another type, larger than `maxSize` (kilobytes) or over `max` is refused with a message naming it; the browser checks first, and the server checks again. `max: 1` makes it a single image, replaced by the next one picked.
+- Saved and new images share one list: the user removes them and sets the order with the arrows or by dragging (the first is the cover). `uploadedImages()` gives the new files and the kept ids in the final order, plus the removed ids. The package never touches your tables: storing, ordering and deleting is up to the app, as in regular forms. Check that the ids belong to the record being edited before using them.
+- Only uploads and the image actions change the property and the removed ids; the browser can't set them.
+- Temporary files follow Livewire's rules: they live in `livewire-tmp` on the disk set by `livewire.temporary_file_upload.disk`, files older than 24 hours are deleted on the next upload (local disks), and S3 needs a lifecycle rule (`php artisan livewire:configure-s3-upload-cleanup`). Removing a new image deletes its temporary file at once, and `resetImages()` deletes the ones still there after saving. Livewire's own upload limit (`livewire.temporary_file_upload.rules`, 12 MB by default) must be at least `maxSize`.
 
 ## Tables
 

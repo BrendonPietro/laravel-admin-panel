@@ -18,6 +18,9 @@ use Illuminate\Http\UploadedFile;
  *     }
  *
  *     $product->photos()->whereKey($images->removed())->delete();
+ *
+ * In Livewire, WithImageUploads::uploadedImages() gives the same object, with
+ * Livewire's temporary files as the new files.
  */
 final class UploadedImages
 {
@@ -29,6 +32,20 @@ final class UploadedImages
         private readonly array $items,
         private readonly array $removed,
     ) {}
+
+    /**
+     * @param  list<UploadedFile|string>  $items  New files and ids of saved images, in order.
+     * @param  list<string>  $removed  Ids of saved images removed.
+     */
+    public static function of(array $items, array $removed = []): self
+    {
+        $items = array_values(array_filter(
+            array_map(fn ($item) => $item instanceof UploadedFile ? $item : (string) $item, $items),
+            fn ($item) => $item !== '',
+        ));
+
+        return new self($items, array_values(array_unique(array_map('strval', $removed))));
+    }
 
     public static function fromRequest(Request $request, string $name): self
     {

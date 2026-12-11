@@ -28,7 +28,7 @@
  *     close-modal     'name' or { name }
  */
 
-import { mask, masks, registerFormComponents, registerInputNormalizers } from './forms.js';
+import { mask, masks, registerFormComponents, registerInputNormalizers, registerLivewireErrorFocus } from './forms.js';
 import { registerLivewireErrorHandling, retryWidget } from './widgets.js';
 
 const TOAST_TYPES = ['success', 'error', 'warning', 'info'];
@@ -292,6 +292,7 @@ function registerErrorHandling(Livewire) {
         onExpired: () => api.openModal('admin-panel-session-expired'),
         report: (message) => console.error(message),
     });
+    registerLivewireErrorFocus(Livewire);
 }
 
 if (window.Livewire) {

@@ -1,5 +1,6 @@
 @props([
-    'name',
+    // Input name (regular forms); defaults to the model in Livewire mode.
+    'name' => null,
     'label' => null,
     'hint' => null,
     // Initial rows: list of arrays (old input wins after a failed validation).
@@ -15,11 +16,17 @@
     // Texts naming what the rows are, by key: item, add, remove, up, down, empty,
     // added, removed (":number" is the row position), e.g. ['add' => 'Add address'].
     'labels' => [],
+    // Livewire mode: the array property holding the rows (see WithRepeaters).
+    'model' => null,
 ])
 
-@php
-    use BrendonPietro\AdminPanel\Forms\Field;
+@use('BrendonPietro\AdminPanel\Forms\Field')
+@use('BrendonPietro\AdminPanel\Forms\RepeaterTexts')
 
+@if ($model !== null)
+    @include('admin-panel::forms.repeater-livewire')
+@else
+@php
     $field = Field::make($name, null, null, $errors ?? null);
     $rows = $field->value($items);
     $rows = collect($rows instanceof \Illuminate\Contracts\Support\Arrayable ? $rows->toArray() : (array) $rows)
@@ -27,17 +34,7 @@
         ->values()
         ->all();
 
-    $texts = array_merge([
-        'item' => $itemLabel ?? __('admin-panel::messages.repeater_item', ['number' => ':number']),
-        'add' => $addLabel ?? __('admin-panel::messages.repeater_add'),
-        'remove' => __('admin-panel::messages.repeater_remove', ['number' => ':number']),
-        'up' => __('admin-panel::messages.repeater_move_up', ['number' => ':number']),
-        'down' => __('admin-panel::messages.repeater_move_down', ['number' => ':number']),
-        'empty' => __('admin-panel::messages.repeater_empty'),
-        'added' => __('admin-panel::messages.repeater_added'),
-        'removed' => __('admin-panel::messages.repeater_removed'),
-        'moved' => __('admin-panel::messages.moved_to', ['position' => ':position']),
-    ], array_filter((array) $labels, fn ($text) => $text !== null && $text !== ''));
+    $texts = RepeaterTexts::make((array) $labels, $itemLabel, $addLabel);
 
     $labels = collect($texts)->except(['add', 'empty'])->all();
 @endphp
@@ -101,3 +98,4 @@
         <div class="ap-sr-only" aria-live="polite" x-text="announcement"></div>
     </div>
 </x-admin-panel::field>
+@endif
