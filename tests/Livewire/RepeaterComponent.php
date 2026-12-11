@@ -10,7 +10,7 @@ class RepeaterComponent extends Component
 {
     use WithRepeaters;
 
-    #[Repeater(min: 1, max: 3, blank: ['item' => '', 'quantity' => null, 'price' => null, 'cost' => null])]
+    #[Repeater(min: 1, max: 3, blank: ['item' => '', 'quantity' => null, 'price' => null, 'cost' => null], casts: ['quantity' => 'int', 'price' => 'int', 'cost' => 'int', 'item' => 'string'])]
     public array $items = [];
 
     #[Repeater(initialRow: true, blank: ['text' => ''])]

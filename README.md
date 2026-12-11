@@ -655,7 +655,12 @@ class OrderForm extends Component
 {
     use WithRepeaters;
 
-    #[Repeater(min: 1, max: 20, blank: ['product_id' => '', 'quantity' => 1, 'price' => 0, 'total' => 0])]
+    #[Repeater(
+        min: 1,
+        max: 20,
+        blank: ['product_id' => '', 'quantity' => 1, 'price' => 0, 'total' => 0],
+        casts: ['product_id' => 'int', 'quantity' => 'int', 'price' => 'int', 'total' => 'int'],
+    )]
     public array $items = [];
 
     public function mount(Order $order): void
@@ -701,7 +706,8 @@ class OrderForm extends Component
 - `updatedRepeaterRow()` is where the derived values of a row are worked out on the server. Show them in the row's `summary` slot and totals in the repeater's `footer` slot.
 - Give each field `name="items.{key}.column"` so it shows the error of that row and column; errors stay on their row when rows move, and leave with a removed row. Validate with `items.*.column` rules as usual.
 - Rows are added, removed and reordered by the repeater actions only: the browser can change the fields of existing rows, never the list itself. After an action of the component (e.g. `save`) fails validation, the focus goes to the first invalid field of the component; the panel's own row and image actions don't move it.
-- `#[Repeater]` options: `min` (blank rows are added up to it and rows can't be removed below it), `max`, `blank` (values of a new row) and `initialRow` (start with one blank row when the list is empty). The limits are enforced on the server.
+- `#[Repeater]` options: `min` (blank rows are added up to it and rows can't be removed below it), `max`, `blank` (values of a new row), `initialRow` (start with one blank row when the list is empty) and `casts`. The limits are enforced on the server.
+- `casts` (field => `int`, `float`, `string` or `bool`): the browser sends every field as a string (`"10000"`), so without a cast an edited field and one that was never touched reach the app with different types. Declared fields are cast on mount, after each change (before `updatedRepeaterRow()` runs) and in `repeaterRows()`. An empty value becomes `null`; a value that can't be read as the type (`"2.5"` for `int`, `"abc"`) is kept as it is, so your validation rules refuse it instead of it being silently rounded. Cast the number inputs (`scaled-number`, `currency`) to `int`: they send whole numbers in the smallest unit.
 - The `labels`, `item-label`, `add-label` and `sortable` props work as in regular forms.
 
 #### Image upload in Livewire

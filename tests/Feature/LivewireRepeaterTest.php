@@ -184,6 +184,60 @@ class LivewireRepeaterTest extends TestCase
         $test->assertHasErrors(["items.{$eggs}.item"])->assertHasNoErrors(["items.{$sugar}.quantity"]);
     }
 
+    public function test_fields_keep_their_declared_type_after_editing_moving_and_adding(): void
+    {
+        // The app gave ints; the browser sends strings.
+        $test = Livewire::test(RepeaterComponent::class, ['items' => [
+            ['item' => 'Flour', 'quantity' => '2', 'price' => 5, 'cost' => 10],
+            ['item' => 'Sugar', 'quantity' => 1, 'price' => '4', 'cost' => 4],
+        ]]);
+        [$flour, $sugar] = $this->keys($test);
+
+        $types = function () use ($test): array {
+            return array_map(fn (array $row) => array_map('get_debug_type', $row), array_values($test->get('items')));
+        };
+        $typed = ['item' => 'string', 'quantity' => 'int', 'price' => 'int', 'cost' => 'int'];
+
+        $this->assertSame([$typed, $typed], $types(), 'mount casts what the app gave');
+
+        $test->set("items.{$sugar}.quantity", '10');
+        $this->assertSame(10, $test->get('items')[$sugar]['quantity']);
+        $this->assertSame(40, $test->get('items')[$sugar]['cost'], 'the row hook already sees an int');
+        $this->assertSame([$typed, $typed], $types(), 'an edited field has the same type as one that was not edited');
+
+        $test->call('repeaterMove', 'items', $sugar, -1);
+        $this->assertSame([$typed, $typed], $types(), 'after moving');
+
+        $test->call('repeaterAdd', 'items');
+        $blank = ['item' => 'string', 'quantity' => 'null', 'price' => 'null', 'cost' => 'null'];
+        $this->assertSame([$typed, $typed, $blank], $types(), 'after adding');
+
+        $new = $this->keys($test)[2];
+        $test->set("items.{$new}.item", 'Eggs')->set("items.{$new}.quantity", ' 12 ')->set("items.{$new}.price", '1');
+        $this->assertSame([$typed, $typed, $typed], $types(), 'a new row typed in the browser');
+
+        $test->set("items.{$flour}.quantity", '');
+        $this->assertNull($test->get('items')[$flour]['quantity'], 'a cleared field is null, not 0 or ""');
+
+        $test->set("items.{$flour}.quantity", '3')->call('save')->assertHasNoErrors();
+        $this->assertSame([
+            ['item' => 'Sugar', 'quantity' => 10, 'price' => 4, 'cost' => 40],
+            ['item' => 'Flour', 'quantity' => 3, 'price' => 5, 'cost' => 15],
+            ['item' => 'Eggs', 'quantity' => 12, 'price' => 1, 'cost' => 12],
+        ], $test->get('saved'), 'repeaterRows() gives the same types for every row');
+    }
+
+    public function test_a_value_that_is_not_of_the_type_is_left_for_validation(): void
+    {
+        $test = Livewire::test(RepeaterComponent::class, ['items' => array_slice($this->rows(), 0, 1)]);
+        $flour = $this->keys($test)[0];
+
+        $test->set("items.{$flour}.quantity", '2.5');
+        $this->assertSame('2.5', $test->get('items')[$flour]['quantity'], 'not rounded or cut to 2');
+
+        $test->set("items.{$flour}.quantity", 'abc')->call('save')->assertHasErrors(["items.{$flour}.quantity"]);
+    }
+
     public function test_the_app_gets_the_rows_as_a_plain_list(): void
     {
         $test = Livewire::test(RepeaterComponent::class, ['items' => array_slice($this->rows(), 0, 2)]);

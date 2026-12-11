@@ -113,6 +113,11 @@ trait WithRepeaters
         $segments = explode('.', (string) $path);
 
         if (count($segments) >= 3 && isset(static::repeaterDefinitions()[$segments[0]])) {
+            // The browser sends strings: the field gets its declared type before the app sees it.
+            if (isset($this->{$segments[0]}[$segments[1]])) {
+                $this->{$segments[0]}[$segments[1]] = static::repeaterDefinitions()[$segments[0]]->cast((array) $this->{$segments[0]}[$segments[1]]);
+            }
+
             $this->callRepeaterRowHook($segments[0], $segments[1], implode('.', array_slice($segments, 2)));
         }
     }
@@ -202,7 +207,7 @@ trait WithRepeaters
     }
 
     /**
-     * Rows are keyed by a UUID and there are at least `min` of them.
+     * Rows are keyed by a UUID, their fields have the declared types and there are at least `min` of them.
      */
     protected function normalizeRepeaters(): void
     {
@@ -218,16 +223,18 @@ trait WithRepeaters
     }
 
     /**
-     * The rows keyed by their key; rows without one (a plain list) get a new UUID.
+     * The rows keyed by their key, with the declared casts; rows without one (a plain list) get a new UUID.
      *
      * @return array<string, array<string, mixed>>
      */
     protected function keyedRows(string $property): array
     {
         $rows = [];
+        $definition = static::repeaterDefinitions()[$property] ?? null;
 
         foreach ((array) ($this->{$property} ?? []) as $key => $row) {
             $row = $row instanceof Arrayable ? $row->toArray() : (array) $row;
+            $row = $definition ? $definition->cast($row) : $row;
             $key = is_string($key) && preg_match('/^[A-Za-z0-9-]{8,}$/', $key) && ! ctype_digit($key) ? $key : (string) Str::uuid();
 
             $rows[$key] = $row;
