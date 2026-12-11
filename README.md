@@ -696,7 +696,7 @@ class OrderForm extends Component
 </x-admin-panel::repeater>
 ```
 
-- The rows are keyed by a UUID (`[key => row]`, in display order). Fields bind `items.{key}.column`, so their paths never change when rows are added, removed or reordered (arrow buttons or dragging, with `wire:sort`): rows don't get mixed up and the user keeps what they typed and the focus. A plain list set in `mount()` or later gets its keys automatically.
+- The rows are keyed by a UUID (`[key => row]`, in display order). Fields bind `items.{key}.column`, so their paths never change when rows are added, removed or reordered (arrow buttons or dragging; the drag uses Alpine `x-sort` because `wire:sort:item` only takes numeric keys): rows don't get mixed up and the user keeps what they typed and the focus. A plain list set in `mount()` or later gets its keys automatically.
 - Pick the sync per field: `wire:model.live` (with `.debounce` for typing) to recalculate as the user types, `.blur` to wait until they leave the field, plain `wire:model` to send with the next action.
 - `updatedRepeaterRow()` is where the derived values of a row are worked out on the server. Show them in the row's `summary` slot and totals in the repeater's `footer` slot.
 - Give each field `name="items.{key}.column"` so it shows the error of that row and column; errors stay on their row when rows move, and leave with a removed row. Validate with `items.*.column` rules as usual.
