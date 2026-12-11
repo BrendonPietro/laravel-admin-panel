@@ -1,5 +1,6 @@
 @props([
-    'name',
+    // Input name (regular forms); defaults to the model in Livewire mode.
+    'name' => null,
     'id' => null,
     'label' => null,
     'hint' => null,
@@ -10,11 +11,17 @@
     'max' => null,
     'accept' => 'image/*',
     'required' => false,
+    // Livewire mode: the array property holding the images (see WithImageUploads).
+    // The limit, size and types then come from its #[ImageUpload] attribute.
+    'model' => null,
 ])
 
-@php
-    use BrendonPietro\AdminPanel\Forms\Field;
+@use('BrendonPietro\AdminPanel\Forms\Field')
 
+@if ($model !== null)
+    @include('admin-panel::forms.image-upload-livewire')
+@else
+@php
     $field = Field::make($name, $id, null, $errors ?? null, includeNested: true);
     $dot = $field->dot();
 
@@ -127,3 +134,4 @@
         <div class="ap-sr-only" aria-live="polite" x-text="announcement"></div>
     </div>
 </x-admin-panel::field>
+@endif

@@ -189,6 +189,67 @@ export function watchModel(Alpine, element, callback) {
     });
 }
 
+// Splits picked files into the ones to send and the ones refused on the spot, each
+// with its reason: 'type' (extension not in `mimes` or not an image), 'size'
+// (over `maxSize` bytes) or 'count' (no room left: `room` images more fit).
+export function checkFiles(files, { mimes, maxSize, room = Infinity }) {
+    const accepted = [];
+    const rejected = [];
+    const types = mimes.map((mime) => mime.toLowerCase());
+    const jpeg = types.includes('jpg') || types.includes('jpeg');
+
+    Array.from(files).forEach((file) => {
+        const extension = String(file.name ?? '').split('.').pop().toLowerCase();
+        const known = types.includes(extension) || (jpeg && ['jpg', 'jpeg'].includes(extension));
+        const image = !file.type || String(file.type).startsWith('image/');
+
+        if (!known || !image) {
+            rejected.push({ file, reason: 'type' });
+        } else if (file.size > maxSize) {
+            rejected.push({ file, reason: 'size' });
+        } else if (accepted.length >= room) {
+            rejected.push({ file, reason: 'count' });
+        } else {
+            accepted.push(file);
+        }
+    });
+
+    return { accepted, rejected };
+}
+
+// Methods called by the panel's Livewire form parts themselves (rows, images,
+// uploads): new errors after them don't move the focus.
+const PARTIAL_ACTIONS = /^(_|\$|repeater[A-Z]|image[A-Z])/;
+
+// True when a Livewire request ran an action of the app (e.g. save), not only
+// field updates or the panel's own row and image actions.
+export function ranAppAction(calls) {
+    return (calls ?? []).some((call) => call?.method && !PARTIAL_ACTIONS.test(call.method));
+}
+
+// After an action that ended with validation errors (e.g. save), moves the focus to
+// the first invalid field of the component, unless it is already on one.
+export function registerLivewireErrorFocus(Livewire) {
+    Livewire.interceptMessage(({ message, onSuccess }) => {
+        if (!ranAppAction(message?.calls)) {
+            return;
+        }
+
+        onSuccess(({ onMorphed }) => {
+            onMorphed?.(() => {
+                const root = message.component?.el;
+                const errors = message.component?.snapshot?.memo?.errors ?? {};
+
+                if (!root || !Object.keys(errors).length || document.activeElement?.closest?.('[aria-invalid="true"]')) {
+                    return;
+                }
+
+                requestAnimationFrame(() => root.querySelector('[aria-invalid="true"]:not([type=hidden])')?.focus());
+            });
+        });
+    });
+}
+
 export function registerFormComponents(Alpine) {
     const release = (effect) => effect && Alpine.release?.(effect);
 
@@ -753,6 +814,257 @@ export function registerFormComponents(Alpine) {
             // The drag library already moved the element: new keys make Alpine redraw the list in data order.
             this.rows = this.rows.map((entry) => ({ ...entry, _key: ++sequence }));
             this.announce(fill(config.labels.moved, { position: position + 1 }));
+        },
+
+        announce(text) {
+            this.announcement = '';
+            this.$nextTick(() => (this.announcement = text));
+        },
+    }));
+
+    // Livewire mode of the repeater: the rows are rendered on the server; this only
+    // calls the row actions and keeps the focus and announcements in place.
+    Alpine.data('apLivewireRepeater', (config) => ({
+        announcement: '',
+        rootEl: null,
+        busy: false,
+
+        init() {
+            this.rootEl = this.$el;
+        },
+
+        rows() {
+            return Array.from(this.rootEl.querySelectorAll(':scope > .ap-repeater__list > .ap-repeater__row'));
+        },
+
+        row(key) {
+            return this.rows().find((row) => row.dataset.key === key);
+        },
+
+        async run(action) {
+            if (this.busy) {
+                return false;
+            }
+
+            this.busy = true;
+
+            try {
+                await action();
+                await new Promise((resolve) => this.$nextTick(resolve));
+
+                return true;
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        add() {
+            this.run(() => this.$wire.repeaterAdd(config.model)).then((done) => {
+                if (!done) {
+                    return;
+                }
+
+                this.announce(config.labels.added);
+
+                const rows = this.rows();
+
+                rows[rows.length - 1]?.querySelector('.ap-repeater__body :is(input:not([type=hidden]), select:not([hidden]), textarea, button)')?.focus();
+            });
+        },
+
+        remove(key) {
+            const index = this.rows().findIndex((row) => row.dataset.key === key);
+
+            this.run(() => this.$wire.repeaterRemove(config.model, key)).then((done) => {
+                if (!done) {
+                    return;
+                }
+
+                this.announce(config.labels.removed);
+
+                // Focus the row that took its place (or the previous one, or the "add" button).
+                const rows = this.rows();
+                const next = rows[Math.min(index, rows.length - 1)];
+                const button = next?.querySelector('.ap-repeater__remove');
+
+                (button && !button.disabled ? button : next?.querySelector('.ap-repeater__actions button:not([disabled])') ?? this.$refs.add)?.focus();
+            });
+        },
+
+        // Dropped after dragging (x-sort): the server puts the row there and redraws the list.
+        sort(key, position) {
+            this.run(() => this.$wire.repeaterSort(config.model, key, position)).then((done) => {
+                if (done) {
+                    this.announce(fill(config.labels.moved, { position: position + 1 }));
+                }
+            });
+        },
+
+        move(key, step, action) {
+            this.run(() => this.$wire.repeaterMove(config.model, key, step)).then((done) => {
+                const row = done && this.row(key);
+
+                if (!row) {
+                    return;
+                }
+
+                this.announce(fill(config.labels.moved, { position: this.rows().indexOf(row) + 1 }));
+
+                // Keep the focus on the same button, now on the moved row.
+                const button = row.querySelector(`[data-action="${action}"]`);
+
+                (button && !button.disabled ? button : row.querySelector('.ap-repeater__actions button:not([disabled])'))?.focus();
+            });
+        },
+
+        announce(text) {
+            this.announcement = '';
+            this.$nextTick(() => (this.announcement = text));
+        },
+    }));
+
+    // Livewire mode of the image upload: files go up one at a time ($wire.upload),
+    // each with a progress bar; the list itself is rendered on the server.
+    Alpine.data('apLivewireImageUpload', (config) => ({
+        labels: config.labels,
+        uploads: [],
+        errors: [],
+        dragging: false,
+        announcement: '',
+        rootEl: null,
+
+        init() {
+            this.rootEl = this.$el;
+        },
+
+        fill(text, values) {
+            return fill(text, values);
+        },
+
+        items() {
+            return Array.from(this.rootEl.querySelectorAll('.ap-upload__item[data-key]'));
+        },
+
+        room() {
+            return config.max === null ? Infinity : Math.max(0, config.max - this.items().length - this.uploads.length);
+        },
+
+        full() {
+            return this.room() === 0;
+        },
+
+        pick(event) {
+            this.add(event.target.files);
+            event.target.value = '';
+        },
+
+        drop(event) {
+            this.dragging = false;
+            this.add(event.dataTransfer?.files ?? []);
+        },
+
+        async add(files) {
+            let picked = Array.from(files);
+
+            if (!picked.length) {
+                return;
+            }
+
+            if (!config.multiple) {
+                picked = picked.slice(0, 1);
+            }
+
+            this.errors = [];
+
+            if (this.rootEl.querySelector('[data-server-error]')) {
+                await this.$wire.imageClearErrors(config.model);
+            }
+
+            const { accepted, rejected } = checkFiles(picked, { mimes: config.mimes, maxSize: config.maxSize, room: this.room() });
+
+            rejected.forEach(({ file, reason }) => this.errors.push(fill(config.labels[reason], { name: file.name })));
+
+            const entries = accepted.map((file) => ({ id: ++sequence, file, name: file.name, url: URL.createObjectURL(file), progress: 0 }));
+
+            this.uploads.push(...entries);
+
+            const before = new Set(this.items().map((item) => item.dataset.key));
+
+            for (const entry of entries) {
+                await this.send(entry);
+            }
+
+            // Count what the server kept (it checks each file again), once the list is redrawn.
+            await new Promise((resolve) => this.$nextTick(() => requestAnimationFrame(resolve)));
+
+            const added = this.items().filter((item) => !before.has(item.dataset.key)).length;
+
+            if (added) {
+                this.announce(fill(config.labels.added, { count: added }));
+            }
+        },
+
+        send(entry) {
+            return new Promise((resolve) => {
+                const done = (ok) => {
+                    URL.revokeObjectURL(entry.url);
+                    this.uploads = this.uploads.filter((upload) => upload.id !== entry.id);
+                    resolve(ok);
+                };
+
+                this.$wire.upload(
+                    config.model,
+                    entry.file,
+                    () => done(true),
+                    () => {
+                        this.errors.push(fill(config.labels.failed, { name: entry.name }));
+                        done(false);
+                    },
+                    (event) => {
+                        const upload = this.uploads.find((item) => item.id === entry.id);
+
+                        if (upload) {
+                            upload.progress = event.detail?.progress ?? 0;
+                        }
+                    },
+                );
+            });
+        },
+
+        remove(key) {
+            const index = this.items().findIndex((item) => item.dataset.key === key);
+
+            this.$wire.imageRemove(config.model, key).then(() => this.$nextTick(() => {
+                this.announce(config.labels.removed);
+
+                // Focus the image that took its place (or the previous one, or the "choose" button).
+                const items = this.items();
+                const next = items[Math.min(index, items.length - 1)];
+
+                (next?.querySelector('[data-action="remove"]') ?? this.$refs.choose)?.focus();
+            }));
+        },
+
+        // Dropped after dragging (x-sort): the server puts the image there and redraws the list.
+        sort(key, position) {
+            this.$wire.imageSort(config.model, key, position).then(() => this.announce(fill(config.labels.moved, { position: position + 1 })));
+        },
+
+        move(key, step, action) {
+            this.$wire.imageMove(config.model, key, step).then(() => this.$nextTick(() => {
+                const items = this.items();
+                const item = items.find((element) => element.dataset.key === key);
+
+                if (!item) {
+                    return;
+                }
+
+                this.announce(fill(config.labels.moved, { position: items.indexOf(item) + 1 }));
+
+                const button = item.querySelector(`[data-action="${action}"]`);
+
+                (button && !button.disabled ? button : item.querySelector('.ap-upload__action:not([disabled])'))?.focus();
+            }));
         },
 
         announce(text) {

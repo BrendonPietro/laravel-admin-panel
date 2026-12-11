@@ -544,6 +544,58 @@
     font-size: f.token('font-size-xs');
 }
 
+// Livewire mode: a saved file that can't be previewed, a file on its way up, and
+// the messages about refused files.
+.ap-upload__placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: f.token('text-muted');
+}
+
+.ap-upload__item.is-uploading {
+    cursor: progress;
+
+    .ap-upload__image {
+        opacity: 0.55;
+    }
+}
+
+.ap-upload__progress {
+    position: absolute;
+    inset-inline: f.space('2');
+    inset-block-end: f.space('2');
+    height: 0.375rem;
+    overflow: hidden;
+    border-radius: f.token('radius-full');
+    background: rgb(255 255 255 / 0.85);
+}
+
+.ap-upload__progress-bar {
+    display: block;
+    height: 100%;
+    background: f.token('primary');
+
+    @include m.transition(width);
+}
+
+.ap-upload__errors:empty {
+    display: none;
+}
+
+.ap-upload__error-list {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('1');
+    margin: 0;
+    padding: 0;
+    color: f.token('danger-700');
+    font-size: f.token('font-size-sm');
+    list-style: none;
+}
+
 // Repeater --------------------------------------------------------------------
 
 .ap-repeater {
@@ -612,6 +664,37 @@
 
 .ap-repeater__body {
     padding: f.space('4');
+}
+
+// Livewire mode: values worked out on the server for a row, and the list total.
+.ap-repeater__summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: f.space('1') f.space('4');
+    padding: f.space('2') f.space('4');
+    border-block-start: 1px solid f.token('border-color');
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+    font-variant-numeric: tabular-nums;
+}
+
+.ap-repeater__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: f.space('3');
+}
+
+.ap-repeater__total {
+    margin-inline-start: auto;
+    font-weight: f.token('font-weight-semibold');
+    font-variant-numeric: tabular-nums;
+}
+
+.ap-repeater__list:not(:has(> *)) {
+    display: none;
 }
 
 .ap-repeater__empty {
