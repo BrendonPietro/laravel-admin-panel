@@ -1,11 +1,23 @@
 @props([
     // Each item: ['label' => string, 'url' => ?string]. The last one is the current page.
+    // Two items in a row with the same label (a menu group named like its page) show once.
     'items' => [],
     'home' => true,
 ])
 
 @php
-    $crumbs = collect($items)->map(fn ($item) => is_string($item) ? ['label' => $item, 'url' => null] : $item)->values();
+    $crumbs = collect($items)
+        ->map(fn ($item) => is_string($item) ? ['label' => $item, 'url' => null] : $item)
+        ->reduce(function ($crumbs, array $crumb) {
+            $previous = $crumbs->last();
+
+            if ($previous !== null && mb_strtolower(trim((string) $previous['label'])) === mb_strtolower(trim((string) $crumb['label']))) {
+                $crumbs->pop();
+                $crumb['url'] = ($crumb['url'] ?? null) ?: ($previous['url'] ?? null);
+            }
+
+            return $crumbs->push($crumb);
+        }, collect());
 
     if ($home && Route::has('admin-panel.dashboard')) {
         $crumbs->prepend(['label' => __('admin-panel::messages.home'), 'url' => route('admin-panel.dashboard'), 'home' => true]);

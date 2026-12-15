@@ -137,4 +137,24 @@ class LayoutTest extends TestCase
         $this->assertStringContainsString('<a href="/orders">', $html);
         $this->assertStringContainsString('<span aria-current="page">Edit</span>', $html);
     }
+
+    public function test_a_menu_group_named_like_its_page_shows_once_in_the_breadcrumbs(): void
+    {
+        $render = fn (string $items) => Blade::render('<x-admin-panel::breadcrumbs :items="'.$items.'" :home="false" />');
+
+        // Group "Orders" › page "Orders": only the page.
+        $html = $render("['Orders', 'Orders']");
+        $this->assertSame(1, substr_count($html, 'Orders'));
+        $this->assertStringContainsString('<span aria-current="page">Orders</span>', $html);
+
+        // Group "Orders" › list "orders" (linked) › edit: the link stays.
+        $html = $render("['Orders', ['label' => 'orders', 'url' => '/orders'], 'Edit 2026-0001']");
+        $this->assertSame(0, substr_count($html, 'Orders'));
+        $this->assertMatchesRegularExpression('#<a href="/orders">\s*orders\s*</a>#', $html);
+        $this->assertStringContainsString('<span aria-current="page">Edit 2026-0001</span>', $html);
+
+        // Different labels, or the same label apart, all show.
+        $html = $render("['Access', 'Users', 'Access']");
+        $this->assertSame(2, substr_count($html, 'Access'));
+    }
 }
