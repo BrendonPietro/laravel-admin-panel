@@ -544,7 +544,17 @@ Every field takes `name`, `label`, `hint`, `required` and `value`, and renders t
 <x-admin-panel::select name="tags" label="Tags" multiple :options="$tags" :value="$product->tags->pluck('id')" />
 ```
 
-`options` accepts a `value => label` map, a list of `['value' => …, 'label' => …, 'disabled' => bool]`, or a collection of either. `placeholder` sets the empty option text (`false` removes it). The searchable and multiple variants are an accessible combobox (keyboard: arrows, Home/End, Enter, Esc, Backspace removes the last chip) over a hidden native select, which is what the form submits (`tags[]`) and what `wire:model` binds to.
+`options` accepts a `value => label` map, a list of `['value' => …, 'label' => …, 'disabled' => bool, 'keywords' => […]]`, or a collection of either. The searchable variants filter by the label and the `keywords` (more terms the option is found by, such as a nickname or a phone in digits), ignoring accents and case; a query made only of digits and phone or document punctuation also matches by its digits, so `998765432` and `+55 19 99876-5432` both find an option showing `(19) 99876-5432`:
+
+```blade
+<x-admin-panel::select name="customer_id" searchable :options="$customers->map(fn ($customer) => [
+    'value' => $customer->id,
+    'label' => $customer->name,
+    'keywords' => [$customer->nickname, $customer->phone, '55'.$customer->phone],
+])" />
+```
+
+ `placeholder` sets the empty option text (`false` removes it). The searchable and multiple variants are an accessible combobox (keyboard: arrows, Home/End, Enter, Esc, Backspace removes the last chip) over a hidden native select, which is what the form submits (`tags[]`) and what `wire:model` binds to.
 
 ### Money and weight
 

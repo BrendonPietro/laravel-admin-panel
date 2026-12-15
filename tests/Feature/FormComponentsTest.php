@@ -264,6 +264,19 @@ class FormComponentsTest extends TestCase
         $this->assertStringContainsString('Move item :number up', $html);
     }
 
+    public function test_searchable_select_options_carry_their_keywords(): void
+    {
+        $html = $this->render(<<<'BLADE'
+            <x-admin-panel::select name="customer_id" searchable :options="[['value' => 7, 'label' => 'Ana · (19) 99876-5432', 'keywords' => ['Aninha', '19998765432']]]" />
+            BLADE);
+
+        preg_match("/JSON\\.parse\\('(.*?)'\\)/", $html, $json);
+        $options = json_decode(json_decode('"'.$json[1].'"'), true);
+        $this->assertSame([['value' => '7', 'label' => 'Ana · (19) 99876-5432', 'disabled' => false, 'keywords' => ['Aninha', '19998765432']]], $options);
+        // The native option shows the label only.
+        $this->assertStringContainsString('<option value="7" >Ana · (19) 99876-5432</option>', $html);
+    }
+
     public function test_form_texts_are_translated(): void
     {
         $this->app->setLocale('pt_BR');

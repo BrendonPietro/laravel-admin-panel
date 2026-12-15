@@ -63,6 +63,18 @@ class FormsTest extends TestCase
             Field::options([['value' => 'b', 'label' => 'Two', 'disabled' => true], ['value' => 'c']]),
         );
         $this->assertSame(['1', '2'], Field::selectedValues(collect([1, 2, null, ''])));
+
+        // Keywords: more terms to search by, as a list of strings.
+        $this->assertSame(
+            [
+                ['value' => '7', 'label' => 'Ana (Aninha) · (19) 99876-5432', 'disabled' => false, 'keywords' => ['19998765432', '5519998765432']],
+                ['value' => '8', 'label' => 'Bia', 'disabled' => false, 'keywords' => ['bee']],
+            ],
+            Field::options([
+                ['value' => 7, 'label' => 'Ana (Aninha) · (19) 99876-5432', 'keywords' => ['19998765432', 5519998765432, '', null]],
+                ['value' => 8, 'label' => 'Bia', 'keywords' => 'bee'],
+            ]),
+        );
     }
 
     public function test_row_errors_are_grouped_by_row_and_column(): void
