@@ -161,9 +161,10 @@ final class Field
      * Normalizes select options to a list of ['value' => string, 'label' => string, 'disabled' => bool].
      *
      * Accepts ['value' => 'Label'] maps, lists of arrays with value/label/disabled keys,
-     * and collections of either.
+     * and collections of either. An option may also have `keywords` (a string or a list):
+     * more terms the searchable select finds it by, kept as a list of strings.
      *
-     * @return list<array{value: string, label: string, disabled: bool}>
+     * @return list<array{value: string, label: string, disabled: bool, keywords?: list<string>}>
      */
     public static function options(iterable $options): array
     {
@@ -175,10 +176,13 @@ final class Field
 
         foreach ($options as $key => $option) {
             if (is_array($option)) {
+                $keywords = array_values(array_filter(array_map(strval(...), (array) ($option['keywords'] ?? [])), fn (string $keyword) => $keyword !== ''));
+
                 $normalized[] = [
                     'value' => (string) ($option['value'] ?? $key),
                     'label' => (string) ($option['label'] ?? $option['value'] ?? $key),
                     'disabled' => (bool) ($option['disabled'] ?? false),
+                    ...($keywords === [] ? [] : ['keywords' => $keywords]),
                 ];
 
                 continue;

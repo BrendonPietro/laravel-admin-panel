@@ -92,6 +92,35 @@ const normalize = (text) =>
         .replace(/[̀-ͯ]/g, '')
         .toLowerCase();
 
+// Only digits and the punctuation of phone numbers and documents: "+55 (19) 99876-5432", "123.456.789-09".
+const NUMERIC_QUERY = /^[\d\s()+\-.\/]+$/;
+const NUMERIC_RUNS = /[\d()+][\d\s()+\-.\/]*/g;
+
+// The digits of each number written in a text: "Ana · (19) 99876-5432" → ["19998765432"].
+const numbersIn = (text) => (String(text ?? '').match(NUMERIC_RUNS) ?? []).map((run) => run.replace(/\D/g, '')).filter((digits) => digits !== '');
+
+/**
+ * Whether a select option matches what was typed: in its label or keywords,
+ * ignoring accents and case. A numeric query also matches by its digits, so
+ * "998765432" finds "(19) 99876-5432".
+ */
+export function optionMatches(option, query) {
+    const texts = [option.label, ...(option.keywords ?? [])];
+    const text = normalize(query).trim();
+
+    if (text === '') {
+        return true;
+    }
+
+    if (texts.some((candidate) => normalize(candidate).includes(text))) {
+        return true;
+    }
+
+    const digits = text.replace(/\D/g, '');
+
+    return NUMERIC_QUERY.test(text) && digits !== '' && texts.some((candidate) => numbersIn(candidate).some((number) => number.includes(digits)));
+}
+
 const fill = (template, values) => Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`:${key}`, value), template);
 
 let sequence = 0;
@@ -404,7 +433,7 @@ export function registerFormComponents(Alpine) {
         get filtered() {
             const query = normalize(this.query);
 
-            return query === '' ? this.options : this.options.filter((option) => normalize(option.label).includes(query));
+            return query === '' ? this.options : this.options.filter((option) => optionMatches(option, this.query));
         },
 
         labelOf(value) {

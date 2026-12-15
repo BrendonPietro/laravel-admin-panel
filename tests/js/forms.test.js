@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
     checkFiles,
     mask,
+    optionMatches,
     ranAppAction,
     registerFormComponents,
     registerInputNormalizers,
@@ -276,6 +277,27 @@ test('cnpj masks accept the alphanumeric CNPJ', () => {
     assert.equal(mask('cpf-cnpj', '12.ABC'), '**.***.***/****-99', 'a letter means CNPJ');
     assert.equal(mask('cpf-cnpj', '12abc34501de35'), '**.***.***/****-99');
     assert.equal(mask('cpf-cnpj', '529.982.247-25'), '999.999.999-999');
+});
+
+test('searchable select options match by label, keywords and the digits of a number', () => {
+    const carol = { value: '1', label: 'Carol (Carol da Vila) · (19) 99876-5432', keywords: ['19998765432', '5519998765432'] };
+    const joao = { value: '2', label: 'João Grão', keywords: ['doceria'] };
+
+    for (const query of ['998765432', '19998765432', '+55 19 99876-5432', '(19) 99876-5432', 'carol', 'CAROL DA vila', '  carol ']) {
+        assert.equal(optionMatches(carol, query), true, query);
+    }
+
+    assert.equal(optionMatches(joao, 'joao grao'), true);
+    assert.equal(optionMatches(joao, 'DOCE'), true);
+    assert.equal(optionMatches(joao, ''), true);
+
+    for (const query of ['998765433', 'ana', '+55 19 9999', 'carol 9987']) {
+        assert.equal(optionMatches(carol, query), false, query);
+    }
+
+    // Digits match only for numeric queries, and only within one text.
+    assert.equal(optionMatches({ value: '3', label: 'Lote 12 - Sala 3' }, '123'), false);
+    assert.equal(optionMatches({ value: '3', label: 'Lote 12 - Sala 3' }, '12'), true);
 });
 
 test('select values are normalized to lists of strings', () => {
