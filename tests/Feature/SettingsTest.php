@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Livewire\Livewire;
+use RuntimeException;
 
 class SettingsTest extends TestCase
 {
@@ -106,7 +107,7 @@ class SettingsTest extends TestCase
         $this->assertSame('111', settings('store.whatsapp'));
         $this->assertSame(true, settings('store.open'));
         $this->assertCount(1, DB::getQueryLog());
-        $this->assertTrue(Cache::has(SettingsRepository::CACHE_KEY));
+        $this->assertTrue(Cache::has(settings()->cacheKey()));
 
         settings()->set('store.whatsapp', '222');
         app()->forgetScopedInstances();
@@ -117,6 +118,42 @@ class SettingsTest extends TestCase
         $this->assertSame('222', settings('store.whatsapp'));
         settings()->flush();
         $this->assertSame('333', settings('store.whatsapp'));
+    }
+
+    public function test_a_change_inside_a_transaction_is_cleared_again_after_the_commit(): void
+    {
+        settings()->set('store.whatsapp', '111');
+
+        DB::transaction(function (): void {
+            settings()->set('store.whatsapp', '222');
+
+            // Another request, before the commit: it still reads the old value
+            // and caches it under the new version.
+            Cache::put(settings()->cacheKey(), ['store.whatsapp' => '111'], 3600);
+        });
+
+        app()->forgetScopedInstances();
+        $this->assertSame('222', settings('store.whatsapp'));
+    }
+
+    public function test_what_was_read_in_a_rolled_back_transaction_is_not_kept(): void
+    {
+        settings()->set('store.whatsapp', '111');
+
+        try {
+            DB::transaction(function (): void {
+                settings()->set('store.whatsapp', '222');
+                $this->assertSame('222', settings('store.whatsapp'));
+
+                throw new RuntimeException('Undo.');
+            });
+        } catch (RuntimeException) {
+            // Rolled back.
+        }
+
+        $this->assertSame('111', settings('store.whatsapp'));
+        app()->forgetScopedInstances();
+        $this->assertSame('111', settings('store.whatsapp'));
     }
 
     public function test_changes_go_to_the_audit_log_in_one_entry(): void
