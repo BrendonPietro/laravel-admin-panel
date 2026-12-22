@@ -18,6 +18,12 @@ class PermissionCache
     /** @var array<string, array{super_admin: bool, permissions: list<string>}> */
     protected array $resolved = [];
 
+    /**
+     * Read once per request (the instance is scoped): every Gate check asks for
+     * it, and a menu makes a hundred of them.
+     */
+    protected ?string $version = null;
+
     public function __construct(protected Repository $cache) {}
 
     /**
@@ -37,11 +43,17 @@ class PermissionCache
 
     public function flush(): void
     {
-        $this->cache->forever(self::VERSION_KEY, Str::random(12));
+        $this->version = Str::random(12);
+        $this->cache->forever(self::VERSION_KEY, $this->version);
         $this->resolved = [];
     }
 
     protected function version(): string
+    {
+        return $this->version ??= $this->storedVersion();
+    }
+
+    protected function storedVersion(): string
     {
         $version = $this->cache->get(self::VERSION_KEY);
 
