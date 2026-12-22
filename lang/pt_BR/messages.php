@@ -481,6 +481,7 @@ return [
     'import_error_mapping_required' => 'Escolha a coluna deste campo obrigatório.',
     'import_error_mapping_duplicate' => 'A coluna ":header" foi escolhida para mais de um campo.',
     'import_error_integer' => 'deve ser um número inteiro',
+    'import_error_formula' => 'Há uma fórmula nesta célula: digite o valor.',
     'import_error_number' => 'deve ser um número',
     'import_error_money' => 'deve ser um valor, ex.: 1.234,56',
     'import_error_boolean' => 'deve ser :yes ou :no',

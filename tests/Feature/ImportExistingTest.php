@@ -179,6 +179,16 @@ class ImportExistingTest extends TestCase
         unlink($path);
     }
 
+    public function test_a_formula_is_no_number(): void
+    {
+        $this->upload(self::HEADER."A-1;=2+2;=1+1;=3;;;\n");
+
+        $errors = Import::query()->sole()->errors()[2];
+        $this->assertContains('Price: This cell holds a formula: type the value.', $errors);
+        $this->assertContains('Weight: This cell holds a formula: type the value.', $errors);
+        $this->assertCount(2, $errors);
+    }
+
     private function upload(string $csv): Testable
     {
         $this->actingAs($this->userWithImport());

@@ -481,6 +481,7 @@ return [
     'import_error_mapping_required' => 'Choose the column for this required field.',
     'import_error_mapping_duplicate' => 'The column ":header" is chosen for more than one field.',
     'import_error_integer' => 'must be a whole number',
+    'import_error_formula' => 'This cell holds a formula: type the value.',
     'import_error_number' => 'must be a number',
     'import_error_money' => 'must be an amount, e.g. 1,234.56',
     'import_error_boolean' => 'must be :yes or :no',

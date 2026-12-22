@@ -272,6 +272,12 @@ final class ImportColumn
             return $this->default;
         }
 
+        // A formula is kept as typed in a text; anywhere else it is no value: the
+        // number readers would keep its digits ("=1+1" as 11).
+        if ($this->type !== 'text' && is_string($raw) && str_starts_with(ltrim($raw), '=')) {
+            return new ParseError(__('admin-panel::messages.import_error_formula'));
+        }
+
         $value = match ($this->type) {
             'text' => $this->parseText($raw),
             'integer' => $this->parseInteger($raw),
