@@ -30,6 +30,12 @@ final class SheetStyles
         return (new Style)->setBackgroundColor(self::color('error_background', 'FDE8E8'))->setShouldWrapText();
     }
 
+    /** The template's example rows: to read, not to keep. */
+    public static function example(): Style
+    {
+        return (new Style)->setFontItalic()->setFontColor(self::color('example_text', '64748B'));
+    }
+
     public static function wrap(): Style
     {
         return (new Style)->setShouldWrapText();

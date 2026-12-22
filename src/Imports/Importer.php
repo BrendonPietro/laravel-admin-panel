@@ -77,6 +77,29 @@ abstract class Importer
     }
 
     /**
+     * Ability needed, on top of permission(), to change existing records from a
+     * spreadsheet. Null: being allowed to import is enough. Without it the choice
+     * is not offered, and asking for it anyway is refused.
+     */
+    public function updatePermission(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * How a row is called in what is said about it, next to its number.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function rowTitle(array $data, ?Model $existing): ?string
+    {
+        $field = $this->uniqueBy();
+        $value = $field === null ? null : ($existing?->getAttribute($field) ?? $data[$field] ?? null);
+
+        return $value === null || $value === '' ? null : (string) $value;
+    }
+
+    /**
      * The values of the unique field that already exist, among the given ones.
      *
      * @param  list<mixed>  $values
@@ -121,6 +144,90 @@ abstract class Importer
         $model->forceFill($data)->save();
 
         return $model;
+    }
+
+    // What the person is told before anything is written --------------------------------
+
+    /**
+     * Whether existing records are left as they are unless the person asks, on
+     * the preview, to update them (which then shows what changes). False: rows
+     * matching a record update it.
+     */
+    public function skipsExisting(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Whether a row identical to one of the template's examples is left out.
+     */
+    public function skipsExampleRows(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Why this row can't update the existing record (null: it can).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateProblem(array $data, Model $existing): ?string
+    {
+        return null;
+    }
+
+    /**
+     * What deserves a look without stopping the row (e.g. a similar name).
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    public function warnings(array $data, ?Model $existing): array
+    {
+        return [];
+    }
+
+    /**
+     * What makes two rows of one file the same record; the second is an error.
+     * Default: the unique field.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    public function rowKeys(array $data): array
+    {
+        $field = $this->uniqueBy();
+        $value = $field === null ? null : ($data[$field] ?? null);
+
+        return $value === null ? [] : [mb_strtolower((string) $value)];
+    }
+
+    /**
+     * What updating would change, as people read it. $data holds only the
+     * filled cells. Nothing returned: the row changes nothing and is not counted
+     * as an update.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array{string, string}|string> label => [now, after], or a line to show as it is
+     */
+    public function changes(array $data, Model $existing): array
+    {
+        $changes = [];
+
+        foreach ($this->columnMap() as $field => $column) {
+            if (! array_key_exists($field, $data) || $data[$field] === null) {
+                continue;
+            }
+
+            $before = $column->display($existing->getAttribute($field));
+            $after = $column->display($data[$field]);
+
+            if ($before !== $after) {
+                $changes[$column->label()] = [$before, $after];
+            }
+        }
+
+        return $changes;
     }
 
     /**

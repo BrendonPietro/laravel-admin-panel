@@ -41,6 +41,7 @@ class ImportTest extends TestCase
 
         $this->createUsersTable();
         (require __DIR__.'/../../database/migrations/2026_01_01_000500_create_imports_table.php')->up();
+        (require __DIR__.'/../../database/migrations/2026_01_01_000700_add_existing_choice_to_imports_table.php')->up();
 
         Schema::create('items', function (Blueprint $table) {
             $table->id();
@@ -338,7 +339,7 @@ class ImportTest extends TestCase
 
         $this->assertSame(['row' => 2, 'values' => [
             'sku' => 'A-1', 'name' => 'Blue mug', 'price' => '12.50', 'weight' => '0.35', 'active' => 'Yes', 'available_on' => '03/05/2026', 'kind' => 'Goods',
-        ], 'errors' => [], 'action' => 'create'], $import->preview[0]);
+        ], 'errors' => [], 'action' => 'create', 'skip' => null], $import->preview[0]);
         $this->assertSame('update', $import->preview[4]['action']);
 
         // Nothing was saved yet.

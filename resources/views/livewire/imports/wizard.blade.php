@@ -129,17 +129,51 @@
 
     {{-- 3. Preview --}}
     @if ($step === 'preview' && ! $running)
+        @php
+            $updating = $importer->skipsExisting() && $canUpdate && $updateExisting;
+            $keepsExisting = $importer->skipsExisting() && ! $updating;
+            // Rows that will be written with the choice made.
+            $writes = $import->created_rows + ($keepsExisting ? 0 : $import->updated_rows);
+        @endphp
         <x-admin-panel::card :title="__('admin-panel::messages.import_preview_title')" :description="$import->file_name">
             <dl class="ap-import__stats">
                 <div><dt>{{ __('admin-panel::messages.import_stat_total') }}</dt><dd>{{ $import->total_rows }}</dd></div>
                 <div class="is-success"><dt>{{ __('admin-panel::messages.import_stat_valid') }}</dt><dd>{{ $import->valid_rows }}</dd></div>
                 <div @class(['is-danger' => $import->error_rows > 0])><dt>{{ __('admin-panel::messages.import_stat_errors') }}</dt><dd>{{ $import->error_rows }}</dd></div>
                 <div><dt>{{ __('admin-panel::messages.import_stat_to_create') }}</dt><dd>{{ $import->created_rows }}</dd></div>
-                <div><dt>{{ __('admin-panel::messages.import_stat_to_update') }}</dt><dd>{{ $import->updated_rows }}</dd></div>
+                <div><dt>{{ __($keepsExisting ? 'admin-panel::messages.import_stat_existing' : 'admin-panel::messages.import_stat_to_update') }}</dt><dd>{{ $import->updated_rows + ($keepsExisting ? $unchanged : 0) }}</dd></div>
+                @if (! $keepsExisting && $unchanged > 0)
+                    <div><dt>{{ __('admin-panel::messages.import_stat_unchanged') }}</dt><dd>{{ $unchanged }}</dd></div>
+                @endif
+                @if ($import->skipped_rows > 0)
+                    <div><dt>{{ __('admin-panel::messages.import_stat_ignored') }}</dt><dd>{{ $import->skipped_rows }}</dd></div>
+                @endif
             </dl>
+
+            @if ($importer->skipsExisting() && $canUpdate && $import->updated_rows > 0)
+                <label class="ap-import__choice">
+                    <input type="checkbox" wire:model.live="updateExisting">
+                    <span>
+                        <strong>{{ __('admin-panel::messages.import_update_existing', ['count' => $import->updated_rows]) }}</strong>
+                        <span class="ap-text-muted">{{ __('admin-panel::messages.import_update_existing_hint') }}</span>
+                    </span>
+                </label>
+            @endif
+
+            {{-- Before the choice there is only something to say here when no row can be updated: why. --}}
+            @if ($updating || ($importer->skipsExisting() && $canUpdate && $import->updated_rows === 0))
+                @include('admin-panel::livewire.imports.partials.notes', ['title' => __('admin-panel::messages.import_changes_title'), 'rows' => $notes['changes'], 'key' => 'change'])
+            @endif
 
             @include('admin-panel::livewire.imports.partials.preview-table')
             @include('admin-panel::livewire.imports.partials.errors')
+            @include('admin-panel::livewire.imports.partials.notes', ['title' => __('admin-panel::messages.import_warnings_title'), 'rows' => $notes['warnings'], 'key' => 'warning'])
+            @include('admin-panel::livewire.imports.partials.notes', ['title' => __('admin-panel::messages.import_skipped_title'), 'rows' => $notes['skipped'], 'key' => 'skipped'])
+            @if ($import->hasReport())
+                <x-admin-panel::button variant="outline" size="sm" icon="download" :href="route('admin-panel.imports.errors', $import)">
+                    {{ __('admin-panel::messages.import_error_report') }}
+                </x-admin-panel::button>
+            @endif
 
             <form wire:submit="startImport" class="ap-import__mode" novalidate>
                 <fieldset>
@@ -170,9 +204,12 @@
                         $blocked = $mode === \BrendonPietro\AdminPanel\Models\Import::MODE_ALL_OR_NOTHING && $import->error_rows > 0;
                     @endphp
                     <x-admin-panel::button type="submit" :icon="$blocked ? 'circle-x' : 'upload'" wire:target="startImport" :disabled="$import->valid_rows === 0 || $blocked">
-                        {{ $blocked
-                            ? trans_choice('admin-panel::messages.import_fix_errors_first', $import->error_rows, ['count' => $import->error_rows])
-                            : trans_choice('admin-panel::messages.import_start', $import->valid_rows, ['count' => $import->valid_rows]) }}
+                        {{ match (true) {
+                            $blocked => trans_choice('admin-panel::messages.import_fix_errors_first', $import->error_rows, ['count' => $import->error_rows]),
+                            // Still worth recording: the report says why.
+                            $writes === 0 && $import->valid_rows > 0 => __('admin-panel::messages.import_finish_nothing'),
+                            default => trans_choice('admin-panel::messages.import_start', $writes, ['count' => $writes]),
+                        } }}
                     </x-admin-panel::button>
                 </div>
             </form>
@@ -192,10 +229,21 @@
             <dl class="ap-import__stats">
                 <div class="is-success"><dt>{{ __('admin-panel::messages.import_stat_created') }}</dt><dd>{{ $import->created_rows }}</dd></div>
                 <div class="is-success"><dt>{{ __('admin-panel::messages.import_stat_updated') }}</dt><dd>{{ $import->updated_rows }}</dd></div>
+                @if ($import->skipped_rows > 0)
+                    <div><dt>{{ __('admin-panel::messages.import_stat_ignored') }}</dt><dd>{{ $import->skipped_rows }}</dd></div>
+                @endif
                 <div @class(['is-danger' => $import->error_rows > 0])><dt>{{ __('admin-panel::messages.import_stat_skipped') }}</dt><dd>{{ $import->error_rows }}</dd></div>
             </dl>
 
             @include('admin-panel::livewire.imports.partials.errors')
+            @include('admin-panel::livewire.imports.partials.notes', ['title' => __('admin-panel::messages.import_changes_title'), 'rows' => $notes['changes'], 'key' => 'change'])
+            @include('admin-panel::livewire.imports.partials.notes', ['title' => __('admin-panel::messages.import_warnings_title'), 'rows' => $notes['warnings'], 'key' => 'warning'])
+            @include('admin-panel::livewire.imports.partials.notes', ['title' => __('admin-panel::messages.import_skipped_title'), 'rows' => $notes['skipped'], 'key' => 'skipped'])
+            @if ($import->hasReport())
+                <x-admin-panel::button variant="outline" size="sm" icon="download" :href="route('admin-panel.imports.errors', $import)">
+                    {{ __('admin-panel::messages.import_error_report') }}
+                </x-admin-panel::button>
+            @endif
 
             <div class="ap-import__actions">
                 <x-admin-panel::button icon="plus" wire:click="newImport">{{ __('admin-panel::messages.import_new') }}</x-admin-panel::button>
@@ -235,7 +283,7 @@
                                 <td class="ap-table__cell--end">{{ $past->updated_rows }}</td>
                                 <td class="ap-table__cell--end">{{ $past->error_rows }}</td>
                                 <td class="ap-table__cell--end">
-                                    @if ($past->error_rows > 0 && $past->hasFiles())
+                                    @if ($past->hasReport())
                                         <x-admin-panel::button variant="ghost" size="sm" icon="download" :href="route('admin-panel.imports.errors', $past)">
                                             {{ __('admin-panel::messages.import_error_report') }}
                                         </x-admin-panel::button>

@@ -112,6 +112,8 @@
 }
 
 .ap-import__table {
+    // Anchors the visually hidden column heads: left free, they widen the page on phones.
+    position: relative;
     overflow-x: auto;
 
     tbody th[scope='row'] {

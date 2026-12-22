@@ -36,7 +36,7 @@ class ImportController
     {
         $this->importer($import->importer);
 
-        abort_unless($import->error_rows > 0 && $import->hasFiles(), 404);
+        abort_unless($import->hasReport(), 404);
 
         $report = new ErrorReport($import);
         $path = $this->temporaryPath();

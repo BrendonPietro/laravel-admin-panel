@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel\Exports;
 
+use BrendonPietro\AdminPanel\Spreadsheets\Cells;
 use BrendonPietro\AdminPanel\Spreadsheets\SheetStyles;
 use BrendonPietro\AdminPanel\Tables\Column;
 use Carbon\CarbonInterface;
@@ -9,7 +10,6 @@ use Dompdf\Dompdf;
 use Dompdf\Options as PdfOptions;
 use Iterator;
 use IteratorAggregate;
-use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\CSV\Options as CsvOptions;
@@ -81,14 +81,14 @@ final class TableExportWriter
             ...array_map(fn ($record) => array_map(fn (Column $column) => $column->text($record), $this->columns), $sample),
         ], 8, 60);
         SheetStyles::freezeHeader($writer);
-        $writer->addRow(Row::fromValues($this->headers(), SheetStyles::header()));
+        $writer->addRow(Cells::row($this->headers(), SheetStyles::header()));
 
         $count = 0;
         $addRow = function ($record) use ($writer, $styles, &$count) {
             $cells = [];
 
             foreach ($this->columns as $index => $column) {
-                $cells[] = Cell::fromValue($column->spreadsheetValue($record), $styles[$index]);
+                $cells[] = Cells::make($column->spreadsheetValue($record), $styles[$index]);
             }
 
             $writer->addRow(new Row($cells));
@@ -117,11 +117,11 @@ final class TableExportWriter
 
         $writer = new CsvWriter($options);
         $writer->openToFile($path);
-        $writer->addRow(Row::fromValues($this->headers()));
+        $writer->addRow(Row::fromValues(array_map(Cells::csv(...), $this->headers())));
         $count = 0;
 
         foreach ($this->records as $record) {
-            $writer->addRow(Row::fromValues(array_map(fn (Column $column) => $column->csvValue($record), $this->columns)));
+            $writer->addRow(Row::fromValues(array_map(fn (Column $column) => Cells::csv($column->csvValue($record)), $this->columns)));
             $count++;
         }
 
