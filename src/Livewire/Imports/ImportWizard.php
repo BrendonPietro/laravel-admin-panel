@@ -45,6 +45,9 @@ class ImportWizard extends Component
 
     public string $mode = Import::MODE_VALID_ONLY;
 
+    /** Importers that keep what exists: update it anyway. */
+    public bool $updateExisting = false;
+
     public function mount(string $importer): void
     {
         $this->importerKey = $importer;
@@ -173,7 +176,7 @@ class ImportWizard extends Component
             $import->delete();
         }
 
-        $this->reset('importId', 'mapping', 'file', 'mode');
+        $this->reset('importId', 'mapping', 'file', 'mode', 'updateExisting');
     }
 
     public function backToMapping(): void
@@ -207,6 +210,7 @@ class ImportWizard extends Component
             return;
         }
 
+        $import->forceFill(['update_existing' => $this->updateExisting && $this->importer()->skipsExisting()])->save();
         $this->run($import, 'import', $this->mode);
 
         $import->refresh();
@@ -218,7 +222,7 @@ class ImportWizard extends Component
 
     public function newImport(): void
     {
-        $this->reset('importId', 'mapping', 'file', 'mode');
+        $this->reset('importId', 'mapping', 'file', 'mode', 'updateExisting');
     }
 
     /**
@@ -316,15 +320,17 @@ class ImportWizard extends Component
 
         $user = AdminPanel::user();
 
+        $limit = (int) config('admin-panel.imports.listed_errors', 50);
+        $analyzed = $import !== null && in_array($import->status, [Import::ANALYZED, Import::COMPLETED, Import::FAILED], true);
+
         return view('admin-panel::livewire.imports.wizard', [
             'importer' => $importer,
+            'notes' => $analyzed ? array_map(fn (array $rows) => array_slice($rows, 0, $limit, true), $import->notes()) : ['skipped' => [], 'warnings' => [], 'changes' => []],
             'columns' => $importer->columns(),
             'import' => $import,
             'step' => $step,
             'headers' => $step === 'mapping' ? $this->headers($import) : [],
-            'rowErrors' => $import !== null && in_array($import->status, [Import::ANALYZED, Import::COMPLETED, Import::FAILED], true)
-                ? array_slice($import->errors(), 0, (int) config('admin-panel.imports.listed_errors', 50), true)
-                : [],
+            'rowErrors' => $analyzed ? array_slice($import->errors(), 0, $limit, true) : [],
             'history' => Import::query()
                 ->where('importer', $this->importerKey)
                 ->whereIn('status', [Import::COMPLETED, Import::FAILED])

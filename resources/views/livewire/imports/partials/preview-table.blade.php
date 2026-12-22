@@ -15,11 +15,16 @@
             </thead>
             <tbody>
                 @foreach ($import->preview as $row)
+                    @php($kept = $row['action'] === 'update' && $importer->skipsExisting() && ! $updateExisting)
                     <tr wire:key="preview-{{ $row['row'] }}" @class(['is-invalid' => $row['errors'] !== []])>
                         <td>{{ $row['row'] }}</td>
                         <td>
                             @if ($row['errors'] !== [])
                                 <span class="ap-badge ap-badge--danger">{{ __('admin-panel::messages.import_row_error') }}</span>
+                            @elseif ($row['action'] === 'skip')
+                                <span class="ap-badge" title="{{ $row['skip'] ?? '' }}">{{ __('admin-panel::messages.import_row_skip') }}</span>
+                            @elseif ($kept)
+                                <span class="ap-badge">{{ __('admin-panel::messages.import_row_exists') }}</span>
                             @elseif ($row['action'] === 'update')
                                 <span class="ap-badge ap-badge--info">{{ __('admin-panel::messages.import_row_update') }}</span>
                             @else

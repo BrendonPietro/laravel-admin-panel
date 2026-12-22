@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\Storage;
  * @property int $error_rows
  * @property int $created_rows
  * @property int $updated_rows
+ * @property int $skipped_rows
+ * @property bool $update_existing
  * @property string|null $message
  * @property Carbon|null $finished_at
  * @property Carbon $created_at
@@ -58,6 +60,7 @@ class Import extends Model
             'mapping' => 'array',
             'preview' => 'array',
             'finished_at' => 'datetime',
+            'update_existing' => 'boolean',
         ];
     }
 
@@ -97,6 +100,37 @@ class Import extends Model
         $errors = json_decode((string) $disk->get($this->errorsPath()), true);
 
         return is_array($errors) ? $errors : [];
+    }
+
+    public function notesPath(): string
+    {
+        return $this->directory.'/notes.json';
+    }
+
+    /**
+     * Rows left out on purpose (with why), warnings and what updates would
+     * change, from the last analysis or import.
+     *
+     * @return array{skipped: array<int, string>, warnings: array<int, list<string>>, changes: array<int, list<string>>}
+     */
+    public function notes(): array
+    {
+        $disk = Storage::disk($this->disk);
+        $notes = trim($this->directory, '/') !== '' && $disk->exists($this->notesPath()) ? json_decode((string) $disk->get($this->notesPath()), true) : null;
+
+        return [
+            'skipped' => $notes['skipped'] ?? [],
+            'warnings' => $notes['warnings'] ?? [],
+            'changes' => $notes['changes'] ?? [],
+        ];
+    }
+
+    /**
+     * Whether there is anything to download about the rows.
+     */
+    public function hasReport(): bool
+    {
+        return $this->hasFiles() && ($this->error_rows > 0 || $this->skipped_rows > 0 || $this->notes()['warnings'] !== []);
     }
 
     /**

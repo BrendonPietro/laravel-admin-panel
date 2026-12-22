@@ -123,6 +123,89 @@ abstract class Importer
         return $model;
     }
 
+    // What the person is told before anything is written --------------------------------
+
+    /**
+     * Whether existing records are left as they are unless the person asks, on
+     * the preview, to update them (which then shows what changes). False: rows
+     * matching a record update it.
+     */
+    public function skipsExisting(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Whether a row identical to one of the template's examples is left out.
+     */
+    public function skipsExampleRows(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Why this row can't update the existing record (null: it can).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateProblem(array $data, Model $existing): ?string
+    {
+        return null;
+    }
+
+    /**
+     * What deserves a look without stopping the row (e.g. a similar name).
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    public function warnings(array $data, ?Model $existing): array
+    {
+        return [];
+    }
+
+    /**
+     * What makes two rows of one file the same record; the second is an error.
+     * Default: the unique field.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    public function rowKeys(array $data): array
+    {
+        $field = $this->uniqueBy();
+        $value = $field === null ? null : ($data[$field] ?? null);
+
+        return $value === null ? [] : [mb_strtolower((string) $value)];
+    }
+
+    /**
+     * What updating would change, as people read it. $data holds only the
+     * filled cells.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array{string, string}> label => [now, after]
+     */
+    public function changes(array $data, Model $existing): array
+    {
+        $changes = [];
+
+        foreach ($this->columnMap() as $field => $column) {
+            if (! array_key_exists($field, $data) || $data[$field] === null) {
+                continue;
+            }
+
+            $before = $column->display($existing->getAttribute($field));
+            $after = $column->display($data[$field]);
+
+            if ($before !== $after) {
+                $changes[$column->label()] = [$before, $after];
+            }
+        }
+
+        return $changes;
+    }
+
     /**
      * Extra validation messages for the row, after the column rules
      * (e.g. checks between columns). Return field => message.

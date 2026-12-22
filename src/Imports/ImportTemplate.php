@@ -2,8 +2,8 @@
 
 namespace BrendonPietro\AdminPanel\Imports;
 
+use BrendonPietro\AdminPanel\Spreadsheets\Cells;
 use BrendonPietro\AdminPanel\Spreadsheets\SheetStyles;
-use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 
 /**
@@ -36,10 +36,10 @@ final class ImportTemplate
 
         SheetStyles::fitColumns($writer, [$headers, ...$examples], 12);
         SheetStyles::freezeHeader($writer);
-        $writer->addRow(Row::fromValues($headers, SheetStyles::header()));
+        $writer->addRow(Cells::row($headers, SheetStyles::header()));
 
         foreach ($examples as $example) {
-            $writer->addRow(Row::fromValues($example));
+            $writer->addRow(Cells::row($example, $this->importer->skipsExampleRows() ? SheetStyles::example() : null));
         }
 
         // Instructions sheet
@@ -66,30 +66,54 @@ final class ImportTemplate
             [(string) __('admin-panel::messages.import_instructions_notes')],
             [(string) __('admin-panel::messages.import_instructions_note_header')],
             [(string) __('admin-panel::messages.import_instructions_note_required')],
-            [(string) __($this->importer->uniqueBy() !== null ? 'admin-panel::messages.import_instructions_note_update' : 'admin-panel::messages.import_instructions_note_create', [
-                'column' => ($this->importer->columnMap()[$this->importer->uniqueBy() ?? '']?->label()) ?? '',
-            ])],
+            ...$this->existingNotes(),
         ];
 
-        if ($this->importer->uniqueBy() !== null) {
-            $notes[] = [(string) __('admin-panel::messages.import_instructions_note_blank')];
+        if ($this->importer->skipsExampleRows()) {
+            $notes[] = [(string) __('admin-panel::messages.import_instructions_note_example')];
         }
 
         SheetStyles::fitColumns($writer, [$instructionHeaders, ...$instructions], 12, 70);
         SheetStyles::freezeHeader($writer);
-        $writer->addRow(Row::fromValues(array_map('strval', $instructionHeaders), SheetStyles::header()));
+        $writer->addRow(Cells::row(array_map('strval', $instructionHeaders), SheetStyles::header()));
 
         foreach ($instructions as $row) {
-            $writer->addRow(Row::fromValues($row, SheetStyles::wrap()));
+            $writer->addRow(Cells::row($row, SheetStyles::wrap()));
         }
 
         foreach ($notes as $row) {
-            $writer->addRow(Row::fromValues($row));
+            $writer->addRow(Cells::row($row));
         }
 
         // Open on the data sheet.
         $writer->setCurrentSheet($writer->getSheets()[0]);
         $writer->close();
+    }
+
+    /**
+     * What happens to a record that already exists.
+     *
+     * @return list<list<string>>
+     */
+    private function existingNotes(): array
+    {
+        if ($this->importer->skipsExisting()) {
+            return [
+                [(string) __('admin-panel::messages.import_instructions_note_skip')],
+                [(string) __('admin-panel::messages.import_instructions_note_blank')],
+            ];
+        }
+
+        $field = $this->importer->uniqueBy();
+
+        if ($field === null) {
+            return [[(string) __('admin-panel::messages.import_instructions_note_create')]];
+        }
+
+        return [
+            [(string) __('admin-panel::messages.import_instructions_note_update', ['column' => ($this->importer->columnMap()[$field] ?? null)?->label() ?? ''])],
+            [(string) __('admin-panel::messages.import_instructions_note_blank')],
+        ];
     }
 
     /**

@@ -38,6 +38,7 @@ class ExportTest extends TestCase
 
         $this->createUsersTable();
         (require __DIR__.'/../../database/migrations/2026_01_01_000500_create_imports_table.php')->up();
+        (require __DIR__.'/../../database/migrations/2026_01_01_000700_add_existing_choice_to_imports_table.php')->up();
         (require __DIR__.'/../../database/migrations/2026_01_01_000600_create_exports_table.php')->up();
 
         Schema::create('categories', function (Blueprint $table) {
