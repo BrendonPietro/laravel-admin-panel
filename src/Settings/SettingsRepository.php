@@ -7,17 +7,23 @@ use BrendonPietro\AdminPanel\Models\AuditLog;
 use BrendonPietro\AdminPanel\Models\Setting;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Reads and writes settings. All stored values are cached together (one
- * cache entry, refreshed on every write); every change goes to the audit log.
+ * cache entry per version, a new version on every write); every change goes to
+ * the audit log.
  *
  *     settings('store.whatsapp');
  *     settings()->set('store.whatsapp', '+55 19 99999-0000');
  */
 class SettingsRepository
 {
+    /** Prefix of the cache entries: one per version of the values. */
     public const CACHE_KEY = 'admin-panel.settings';
+
+    protected const VERSION_KEY = 'admin-panel.settings.version';
 
     /** @var array<string, mixed>|null */
     protected ?array $values = null;
@@ -97,12 +103,19 @@ class SettingsRepository
 
     /**
      * Forgets the cached values (after changing the table directly).
+     *
+     * Inside a transaction, again when it ends: until the commit another request
+     * still reads the old values, and may cache them under the version just
+     * made; after a rollback, this one may have cached what was never saved.
      */
     public function flush(): void
     {
-        $this->values = null;
+        $this->newVersion();
 
-        Cache::forget(self::CACHE_KEY);
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit(fn () => $this->newVersion());
+            DB::afterRollBack(fn () => $this->newVersion());
+        }
     }
 
     /**
@@ -115,11 +128,37 @@ class SettingsRepository
         }
 
         try {
-            return $this->values = Cache::rememberForever(self::CACHE_KEY, fn () => Setting::query()->pluck('value', 'key')->all());
+            // A day: entries of old versions, never read again, expire by themselves.
+            return $this->values = Cache::remember($this->cacheKey(), now()->addDay(), fn () => Setting::query()->pluck('value', 'key')->all());
         } catch (QueryException) {
             // No settings table yet (e.g. before the migrations ran).
             return [];
         }
+    }
+
+    /**
+     * Where the current version of the values is cached.
+     */
+    public function cacheKey(): string
+    {
+        $version = Cache::get(self::VERSION_KEY);
+
+        if ($version === null) {
+            // Parallel first requests agree on one version: add() only writes
+            // when no other request did, the rest read the winner's.
+            $candidate = Str::random(12);
+            Cache::add(self::VERSION_KEY, $candidate, now()->addYear());
+            $version = Cache::get(self::VERSION_KEY) ?? $candidate;
+        }
+
+        return self::CACHE_KEY.'.'.$version;
+    }
+
+    protected function newVersion(): void
+    {
+        $this->values = null;
+
+        Cache::forever(self::VERSION_KEY, Str::random(12));
     }
 
     /**
