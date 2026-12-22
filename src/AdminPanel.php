@@ -245,6 +245,16 @@ class AdminPanel
     }
 
     /**
+     * Whether the signed-in user may open "My profile".
+     */
+    public function canEditProfile(): bool
+    {
+        $user = $this->user();
+
+        return $user !== null && (! method_exists($user, 'canEditProfile') || $user->canEditProfile());
+    }
+
+    /**
      * Where users land after signing in: admin-panel.auth.home or the panel home.
      */
     public function homeUrl(): string

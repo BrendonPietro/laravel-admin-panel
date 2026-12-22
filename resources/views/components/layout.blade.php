@@ -53,6 +53,10 @@
             </x-admin-panel::topbar>
 
             <main id="ap-main" class="ap-main" tabindex="-1">
+                @if (config('admin-panel.notice'))
+                    <p class="ap-notice" role="note">{{ __(config('admin-panel.notice')) }}</p>
+                @endif
+
                 @if ($title || $breadcrumbs || isset($actions))
                     <x-admin-panel::page-header :title="$title" :description="$description" :breadcrumbs="$breadcrumbs">
                         @isset($actions)

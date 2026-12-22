@@ -55,7 +55,7 @@
                         @endif
                     </div>
 
-                    @if (\Illuminate\Support\Facades\Route::has('admin-panel.profile'))
+                    @if (\Illuminate\Support\Facades\Route::has('admin-panel.profile') && \BrendonPietro\AdminPanel\Facades\AdminPanel::canEditProfile())
                         <a href="{{ route('admin-panel.profile') }}" class="ap-user-menu__item">
                             <x-admin-panel::icon name="circle-user" size="sm" />
                             {{ __('admin-panel::messages.profile') }}

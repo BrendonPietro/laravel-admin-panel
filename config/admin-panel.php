@@ -187,6 +187,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Notices
+    |--------------------------------------------------------------------------
+    |
+    | A standing note about the whole installation (e.g. "this is a
+    | demonstration"): `notice` on every panel screen, `sign_in_notice` on the
+    | sign-in screens. A text or a translation key; null shows nothing.
+    |
+    */
+
+    'notice' => null,
+    'sign_in_notice' => null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Brand
     |--------------------------------------------------------------------------
     |
