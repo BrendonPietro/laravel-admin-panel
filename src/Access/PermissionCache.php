@@ -4,6 +4,7 @@ namespace BrendonPietro\AdminPanel\Access;
 
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -17,6 +18,12 @@ class PermissionCache
 
     /** @var array<string, array{super_admin: bool, permissions: list<string>}> */
     protected array $resolved = [];
+
+    /**
+     * Read once per request (the instance is scoped): every Gate check asks for
+     * it, and a menu makes a hundred of them.
+     */
+    protected ?string $version = null;
 
     public function __construct(protected Repository $cache) {}
 
@@ -35,13 +42,34 @@ class PermissionCache
         return $this->resolved[$key] ??= $this->cache->remember($key, now()->addDay(), fn () => $this->load($user));
     }
 
+    /**
+     * Inside a transaction, again when it ends: until the commit another request
+     * still reads the old permissions, and may cache them under the version just
+     * made; after a rollback, this one may have cached what was never saved.
+     */
     public function flush(): void
     {
-        $this->cache->forever(self::VERSION_KEY, Str::random(12));
+        $this->newVersion();
+
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit(fn () => $this->newVersion());
+            DB::afterRollBack(fn () => $this->newVersion());
+        }
+    }
+
+    protected function newVersion(): void
+    {
+        $this->version = Str::random(12);
+        $this->cache->forever(self::VERSION_KEY, $this->version);
         $this->resolved = [];
     }
 
     protected function version(): string
+    {
+        return $this->version ??= $this->storedVersion();
+    }
+
+    protected function storedVersion(): string
     {
         $version = $this->cache->get(self::VERSION_KEY);
 
