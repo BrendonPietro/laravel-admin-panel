@@ -109,9 +109,10 @@ class Import extends Model
 
     /**
      * Rows left out on purpose (with why), warnings and what updates would
-     * change, from the last analysis or import.
+     * change, from the last analysis or import; how the rows told about are
+     * called, and which existing records the rows would not change.
      *
-     * @return array{skipped: array<int, string>, warnings: array<int, list<string>>, changes: array<int, list<string>>}
+     * @return array{skipped: array<int, string>, warnings: array<int, list<string>>, changes: array<int, list<string>>, titles: array<int, string>, unchanged: array<int, true>}
      */
     public function notes(): array
     {
@@ -122,6 +123,8 @@ class Import extends Model
             'skipped' => $notes['skipped'] ?? [],
             'warnings' => $notes['warnings'] ?? [],
             'changes' => $notes['changes'] ?? [],
+            'titles' => $notes['titles'] ?? [],
+            'unchanged' => $notes['unchanged'] ?? [],
         ];
     }
 

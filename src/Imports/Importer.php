@@ -77,6 +77,29 @@ abstract class Importer
     }
 
     /**
+     * Ability needed, on top of permission(), to change existing records from a
+     * spreadsheet. Null: being allowed to import is enough. Without it the choice
+     * is not offered, and asking for it anyway is refused.
+     */
+    public function updatePermission(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * How a row is called in what is said about it, next to its number.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function rowTitle(array $data, ?Model $existing): ?string
+    {
+        $field = $this->uniqueBy();
+        $value = $field === null ? null : ($existing?->getAttribute($field) ?? $data[$field] ?? null);
+
+        return $value === null || $value === '' ? null : (string) $value;
+    }
+
+    /**
      * The values of the unique field that already exist, among the given ones.
      *
      * @param  list<mixed>  $values
@@ -181,10 +204,11 @@ abstract class Importer
 
     /**
      * What updating would change, as people read it. $data holds only the
-     * filled cells.
+     * filled cells. Nothing returned: the row changes nothing and is not counted
+     * as an update.
      *
      * @param  array<string, mixed>  $data
-     * @return array<string, array{string, string}> label => [now, after]
+     * @return array<string, array{string, string}|string> label => [now, after], or a line to show as it is
      */
     public function changes(array $data, Model $existing): array
     {

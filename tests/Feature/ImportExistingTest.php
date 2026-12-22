@@ -2,14 +2,19 @@
 
 namespace BrendonPietro\AdminPanel\Tests\Feature;
 
+use BrendonPietro\AdminPanel\Access\PermissionRegistry;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Imports\ErrorReport;
+use BrendonPietro\AdminPanel\Imports\ImportColumn;
+use BrendonPietro\AdminPanel\Imports\ImportProcessor;
 use BrendonPietro\AdminPanel\Imports\ImportTemplate;
 use BrendonPietro\AdminPanel\Imports\SpreadsheetReader;
 use BrendonPietro\AdminPanel\Livewire\Imports\ImportWizard;
 use BrendonPietro\AdminPanel\Models\Import;
 use BrendonPietro\AdminPanel\Spreadsheets\Cells;
 use BrendonPietro\AdminPanel\Tests\Auth\User;
+use BrendonPietro\AdminPanel\Tests\Imports\Colour;
+use BrendonPietro\AdminPanel\Tests\Imports\GuardedImporter;
 use BrendonPietro\AdminPanel\Tests\Imports\Item;
 use BrendonPietro\AdminPanel\Tests\Imports\KeepingImporter;
 use BrendonPietro\AdminPanel\Tests\TestCase;
@@ -54,6 +59,8 @@ class ImportExistingTest extends TestCase
 
         Storage::fake('local');
         AdminPanel::importer(KeepingImporter::class);
+        AdminPanel::importer(GuardedImporter::class);
+        AdminPanel::permissions(fn (PermissionRegistry $permissions) => $permissions->module('items', 'Items')->crud());
         app()->setLocale('en');
 
         Item::query()->create(['sku' => 'B-9', 'name' => 'Old plate', 'price' => 500, 'kind' => 'goods']);
@@ -69,11 +76,12 @@ class ImportExistingTest extends TestCase
             ."S-1;Consulting;10;;;;service\n");
 
         $import = Import::query()->sole();
-        $this->assertSame([4, 1, 2, 1], [$import->valid_rows, $import->created_rows, $import->updated_rows, $import->skipped_rows]);
+        // S-1 exists but can't be updated from a spreadsheet: it is not counted among the changes.
+        $this->assertSame([4, 1, 1, 1], [$import->valid_rows, $import->created_rows, $import->updated_rows, $import->skipped_rows]);
         $wizard->assertSee('Already there')
             ->assertSee('Example row of the template.')
             ->assertSee('There is an item with a similar name.')
-            ->assertSee('Update the ones already there (2)')
+            ->assertSee('Update the ones already there (1 with changes)')
             ->assertDontSee('What changes in the existing ones')
             ->assertSee('Import 1 row');
 
@@ -189,10 +197,80 @@ class ImportExistingTest extends TestCase
         $this->assertCount(2, $errors);
     }
 
-    private function upload(string $csv): Testable
+    public function test_a_row_that_changes_nothing_is_not_an_update(): void
+    {
+        Item::query()->create(['sku' => 'B-8', 'name' => 'Old bowl', 'price' => 300, 'kind' => 'goods']);
+
+        $wizard = $this->upload(self::HEADER."B-9;Old plate;7;;;;\nB-8;Old bowl;3;;;;\n");
+        $wizard->assertSee('Update the ones already there (1 with changes)')
+            ->set('updateExisting', true)
+            ->assertSee('No change')
+            ->assertSee('Row 2 · B-9:')
+            ->assertDontSee('Row 3 · B-8:')
+            ->assertSee('Import 1 row')
+            ->call('startImport')
+            ->assertHasNoErrors();
+
+        $import = Import::query()->sole();
+        $this->assertSame([0, 1, 1], [$import->created_rows, $import->updated_rows, $import->skipped_rows]);
+        $this->assertSame([3 => 'Already there: nothing would change.'], $import->notes()['skipped']);
+        $this->assertSame([2 => 'B-9', 3 => 'B-8'], $import->notes()['titles']);
+
+        // Nothing to change at all: there is no choice to make.
+        $this->upload(self::HEADER."B-8;Old bowl;3;;;;\n")
+            ->assertDontSee('Update the ones already there')
+            ->assertSee('Finish (nothing new)');
+    }
+
+    public function test_a_blank_cell_of_an_existing_record_shows_no_usual_value(): void
+    {
+        $this->upload(self::HEADER."S-1;Consulting;10;;;;\nA-1;Green cup;12.50;;;;\n");
+
+        $preview = Import::query()->sole()->preview;
+        $this->assertSame(['', ''], [$preview[0]['values']['kind'], $preview[0]['values']['active']]);
+        $this->assertSame(['Goods', 'Yes'], [$preview[1]['values']['kind'], $preview[1]['values']['active']]);
+    }
+
+    public function test_updating_takes_the_permission_to_edit_when_the_importer_asks_for_one(): void
+    {
+        $csv = self::HEADER."B-9;Old plate;7;;;;\n";
+        $wizard = $this->upload($csv, 'guarded-items');
+        $wizard->assertDontSee('Update the ones already there')->assertSee('Already there');
+
+        // Asking for it anyway is refused, and nothing is written.
+        $wizard->set('updateExisting', true)
+            ->assertDontSee('What changes in the existing ones')
+            ->call('startImport')
+            ->assertForbidden();
+        $this->assertSame(500, Item::query()->firstWhere('sku', 'B-9')->price);
+
+        // A choice stored some other way is checked again when writing.
+        $import = Import::query()->sole();
+        $import->forceFill(['update_existing' => true])->save();
+        ImportProcessor::for($import)->import(Import::MODE_VALID_ONLY);
+        $this->assertSame(500, Item::query()->firstWhere('sku', 'B-9')->price);
+        $this->assertSame([2 => 'Already there: you may not update it.'], $import->notes()['skipped']);
+
+        $this->userWithImport()->syncRoles([$this->createRole('Editor', ['items.import', 'items.update'])]);
+        $this->upload($csv, 'guarded-items')
+            ->set('updateExisting', true)
+            ->assertSee('What changes in the existing ones')
+            ->call('startImport')
+            ->assertHasNoErrors();
+        $this->assertSame(700, Item::query()->firstWhere('sku', 'B-9')->price);
+    }
+
+    public function test_a_choice_kept_as_an_enum_is_shown_by_its_label(): void
+    {
+        $column = ImportColumn::make('colour', 'Colour')->select(['blue' => 'Deep blue']);
+
+        $this->assertSame('Deep blue', $column->display(Colour::Blue));
+    }
+
+    private function upload(string $csv, string $importer = 'kept-items'): Testable
     {
         $this->actingAs($this->userWithImport());
-        $wizard = Livewire::test(ImportWizard::class, ['importer' => 'kept-items'])
+        $wizard = Livewire::test(ImportWizard::class, ['importer' => $importer])
             ->call('newImport')
             ->set('file', UploadedFile::fake()->createWithContent('items.csv', $csv))
             ->call('submitFile')

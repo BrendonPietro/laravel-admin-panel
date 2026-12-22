@@ -210,7 +210,12 @@ class ImportWizard extends Component
             return;
         }
 
-        $import->forceFill(['update_existing' => $this->updateExisting && $this->importer()->skipsExisting()])->save();
+        $update = $this->updateExisting && $this->importer()->skipsExisting();
+
+        // The choice is only offered to who may edit; asking for it anyway is refused.
+        abort_if($update && ! $this->canUpdate(), 403);
+
+        $import->forceFill(['update_existing' => $update])->save();
         $this->run($import, 'import', $this->mode);
 
         $import->refresh();
@@ -274,6 +279,13 @@ class ImportWizard extends Component
         return $registry->make($this->importerKey);
     }
 
+    private function canUpdate(): bool
+    {
+        $ability = $this->importer()->updatePermission();
+
+        return $ability === null || Gate::allows($ability);
+    }
+
     private function authorizeImporter(): void
     {
         Gate::authorize($this->importer()->permission());
@@ -323,9 +335,14 @@ class ImportWizard extends Component
         $limit = (int) config('admin-panel.imports.listed_errors', 50);
         $analyzed = $import !== null && in_array($import->status, [Import::ANALYZED, Import::COMPLETED, Import::FAILED], true);
 
+        $notes = $analyzed ? $import->notes() : ['skipped' => [], 'warnings' => [], 'changes' => [], 'titles' => [], 'unchanged' => []];
+        $listed = fn (array $rows) => array_slice($rows, 0, $limit, true);
+
         return view('admin-panel::livewire.imports.wizard', [
             'importer' => $importer,
-            'notes' => $analyzed ? array_map(fn (array $rows) => array_slice($rows, 0, $limit, true), $import->notes()) : ['skipped' => [], 'warnings' => [], 'changes' => []],
+            'canUpdate' => $this->canUpdate(),
+            'notes' => ['skipped' => $listed($notes['skipped']), 'warnings' => $listed($notes['warnings']), 'changes' => $listed($notes['changes']), 'titles' => $notes['titles']],
+            'unchanged' => count($notes['unchanged']),
             'columns' => $importer->columns(),
             'import' => $import,
             'step' => $step,

@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel\Imports;
 
+use BackedEnum;
 use BrendonPietro\AdminPanel\Forms\ScaledNumber;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -309,6 +310,11 @@ final class ImportColumn
     {
         if ($value === null || $value === '') {
             return '';
+        }
+
+        // A model may hold a choice as an enum.
+        if ($value instanceof BackedEnum) {
+            $value = $value->value;
         }
 
         return match ($this->type) {

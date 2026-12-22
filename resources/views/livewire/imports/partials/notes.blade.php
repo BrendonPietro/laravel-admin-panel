@@ -5,7 +5,7 @@
         <ul class="ap-import__error-list">
             @foreach ($rows as $row => $messages)
                 <li wire:key="{{ $key }}-{{ $row }}">
-                    <strong>{{ __('admin-panel::messages.import_row_number', ['row' => $row]) }}</strong>
+                    <strong>{{ isset($notes['titles'][$row]) ? __('admin-panel::messages.import_row_named', ['row' => $row, 'name' => $notes['titles'][$row]]) : __('admin-panel::messages.import_row_number', ['row' => $row]) }}</strong>
                     {{ implode(' · ', (array) $messages) }}
                 </li>
             @endforeach

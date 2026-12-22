@@ -4,7 +4,9 @@ namespace BrendonPietro\AdminPanel\Imports;
 
 use BrendonPietro\AdminPanel\Audit\Auditor;
 use BrendonPietro\AdminPanel\Models\Import;
+use BrendonPietro\AdminPanel\Models\Role;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use RuntimeException;
@@ -87,16 +89,23 @@ final class ImportProcessor
                         $counts['error_rows']++;
                     } else {
                         $counts['valid_rows']++;
-                        $counts[match ($row['action']) {
-                            'update' => 'updated_rows',
-                            'skip' => 'skipped_rows',
-                            default => 'created_rows',
-                        }]++;
+
+                        // An existing record the row would not change is no update.
+                        if ($row['unchanged']) {
+                            $notes['unchanged'][$number] = true;
+                        } else {
+                            $counts[match ($row['action']) {
+                                'update' => 'updated_rows',
+                                'skip' => 'skipped_rows',
+                                default => 'created_rows',
+                            }]++;
+                        }
+
                         $this->note($notes, $number, $row);
                     }
 
                     if (count($preview) < $previewSize) {
-                        $preview[] = ['row' => $number, 'values' => $row['display'], 'errors' => $row['errors'], 'action' => $row['action'], 'skip' => $row['skip']];
+                        $preview[] = ['row' => $number, 'values' => $row['display'], 'errors' => $row['errors'], 'action' => $row['action'], 'skip' => $row['skip'], ...($row['unchanged'] ? ['unchanged' => true] : [])];
                     }
                 }
 
@@ -191,10 +200,12 @@ final class ImportProcessor
      */
     private function saveRows(array &$counts, array &$errors, array &$notes, bool $allOrNothing): void
     {
+        $mayUpdate = $this->mayUpdate();
+
         foreach ($this->chunks() as $chunk) {
             $evaluated = $this->evaluateChunk($chunk);
 
-            DB::transaction(function () use ($evaluated, &$counts, &$errors, &$notes) {
+            DB::transaction(function () use ($evaluated, $mayUpdate, &$counts, &$errors, &$notes) {
                 foreach ($evaluated as $number => $row) {
                     if ($row['errors'] !== []) {
                         $errors[$number] = $row['errors'];
@@ -204,19 +215,25 @@ final class ImportProcessor
                         continue;
                     }
 
-                    // Existing records stay unless updating them was chosen.
-                    if ($row['action'] === 'update' && $this->importer->skipsExisting() && ! $this->import->update_existing) {
+                    // Existing records stay unless updating them was chosen, is allowed and changes them.
+                    $reason = $row['action'] !== 'update' ? null : match (true) {
+                        $this->importer->skipsExisting() && ! $this->import->update_existing => (string) __('admin-panel::messages.import_skip_existing'),
+                        ! $mayUpdate => (string) __('admin-panel::messages.import_skip_forbidden'),
+                        $row['problem'] !== null => $row['problem'],
+                        $row['unchanged'] => (string) __('admin-panel::messages.import_skip_unchanged'),
+                        default => null,
+                    };
+
+                    if ($reason !== null) {
                         $row['action'] = 'skip';
-                        $row['skip'] = (string) __('admin-panel::messages.import_skip_existing');
-                    } elseif ($row['action'] === 'update' && $row['problem'] !== null) {
-                        $row['action'] = 'skip';
-                        $row['skip'] = $row['problem'];
+                        $row['skip'] = $reason;
                     }
 
                     if ($row['action'] === 'skip') {
                         $counts['valid_rows']++;
                         $counts['skipped_rows']++;
-                        $this->note($notes, $number, [...$row, 'warnings' => [], 'changes' => []]);
+                        // Warnings stay: a row left as it is may still deserve a look.
+                        $this->note($notes, $number, [...$row, 'changes' => []]);
 
                         continue;
                     }
@@ -280,7 +297,7 @@ final class ImportProcessor
      * Converts and validates a chunk of rows and tells which would update an existing record.
      *
      * @param  array<int, list<mixed>>  $chunk
-     * @return array<int, array{data: array<string, mixed>, display: array<string, string>, errors: list<string>, action: string|null, blank: list<string>, skip: string|null, problem: string|null, warnings: list<string>, changes: list<string>}>
+     * @return array<int, array{data: array<string, mixed>, display: array<string, string>, errors: list<string>, action: string|null, blank: list<string>, skip: string|null, problem: string|null, warnings: list<string>, changes: list<string>, title: string|null, unchanged: bool}>
      */
     private function evaluateChunk(array $chunk): array
     {
@@ -329,6 +346,8 @@ final class ImportProcessor
             if ($row['skip'] === null) {
                 $rows[$number]['warnings'] = $this->importer->warnings($row['data'], null);
             }
+
+            $rows[$number]['title'] = $this->importer->rowTitle($row['data'], null);
         }
 
         return $rows;
@@ -350,12 +369,14 @@ final class ImportProcessor
 
             if ($row['skip'] !== null) {
                 $rows[$number]['action'] = 'skip';
+                $rows[$number]['title'] = $this->importer->rowTitle($row['data'], null);
 
                 continue;
             }
 
             $existing = $this->importer->find($row['data']);
             $rows[$number]['action'] = $existing === null ? 'create' : 'update';
+            $rows[$number]['title'] = $this->importer->rowTitle($row['data'], $existing);
             $rows[$number]['warnings'] = $this->importer->warnings($row['data'], $existing);
 
             if ($existing === null) {
@@ -369,17 +390,20 @@ final class ImportProcessor
             if ($problem !== null) {
                 $rows[$number]['problem'] = $problem;
                 $rows[$number]['changes'] = [$problem];
+                $rows[$number]['unchanged'] = true;
 
                 continue;
             }
 
-            foreach ($this->importer->changes($filled, $existing) as $label => [$before, $after]) {
-                $rows[$number]['changes'][] = (string) __('admin-panel::messages.import_change_line', [
+            foreach ($this->importer->changes($filled, $existing) as $label => $change) {
+                $rows[$number]['changes'][] = is_string($change) ? $change : (string) __('admin-panel::messages.import_change_line', [
                     'field' => $label,
-                    'before' => $before === '' ? '—' : $before,
-                    'after' => $after === '' ? '—' : $after,
+                    'before' => $change[0] === '' ? '—' : $change[0],
+                    'after' => $change[1] === '' ? '—' : $change[1],
                 ]);
             }
+
+            $rows[$number]['unchanged'] = $rows[$number]['changes'] === [];
         }
 
         return $rows;
@@ -387,7 +411,7 @@ final class ImportProcessor
 
     /**
      * @param  list<mixed>  $values
-     * @return array{data: array<string, mixed>, display: array<string, string>, errors: list<string>, action: string|null, blank: list<string>, skip: string|null, problem: string|null, warnings: list<string>, changes: list<string>}
+     * @return array{data: array<string, mixed>, display: array<string, string>, errors: list<string>, action: string|null, blank: list<string>, skip: string|null, problem: string|null, warnings: list<string>, changes: list<string>, title: string|null, unchanged: bool}
      */
     private function evaluate(int $number, array $values): array
     {
@@ -426,7 +450,7 @@ final class ImportProcessor
             $attributes[$field] = $column->label();
         }
 
-        $row = ['data' => $data, 'display' => $display, 'errors' => [], 'action' => null, 'blank' => $blank, 'skip' => null, 'problem' => null, 'warnings' => [], 'changes' => []];
+        $row = ['data' => $data, 'display' => $display, 'errors' => [], 'action' => null, 'blank' => $blank, 'skip' => null, 'problem' => null, 'warnings' => [], 'changes' => [], 'title' => null, 'unchanged' => false];
 
         // Before any rule: an example row need not be valid to be left out.
         if ($this->importer->skipsExampleRows() && $this->isExample($data)) {
@@ -439,6 +463,13 @@ final class ImportProcessor
             foreach ($validator->errors()->all() as $message) {
                 $errors[] = $message;
             }
+        }
+
+        // What is already there keeps what the row leaves blank: those cells are no part of the
+        // row, so a column's usual value is neither checked, shown nor saved for them.
+        if ($errors === [] && $blank !== [] && $this->importer->skipsExisting() && $this->importer->find($data) !== null) {
+            $data = array_diff_key($data, array_flip($blank));
+            $display = [...$display, ...array_fill_keys(array_intersect($blank, array_keys($display)), '')];
         }
 
         if ($errors === []) {
@@ -472,7 +503,7 @@ final class ImportProcessor
             }
         }
 
-        return [...$row, 'data' => $data, 'errors' => $errors];
+        return [...$row, 'data' => $data, 'display' => $display, 'errors' => $errors];
     }
 
     /**
@@ -510,11 +541,28 @@ final class ImportProcessor
     // Bookkeeping -------------------------------------------------------------------------
 
     /**
-     * @return array{skipped: array<int, string>, warnings: array<int, list<string>>, changes: array<int, list<string>>}
+     * Whether whoever sent the spreadsheet may change existing records: checked
+     * here too, as the choice stored with the import is no proof.
+     */
+    private function mayUpdate(): bool
+    {
+        $ability = $this->importer->updatePermission();
+
+        if ($ability === null) {
+            return true;
+        }
+
+        $user = $this->import->user_id === null ? null : Role::userModel()::query()->find($this->import->user_id);
+
+        return $user !== null && Gate::forUser($user)->allows($ability);
+    }
+
+    /**
+     * @return array{skipped: array<int, string>, warnings: array<int, list<string>>, changes: array<int, list<string>>, titles: array<int, string>, unchanged: array<int, true>}
      */
     private static function noNotes(): array
     {
-        return ['skipped' => [], 'warnings' => [], 'changes' => []];
+        return ['skipped' => [], 'warnings' => [], 'changes' => [], 'titles' => [], 'unchanged' => []];
     }
 
     /**
@@ -533,6 +581,10 @@ final class ImportProcessor
 
         if ($row['changes'] !== []) {
             $notes['changes'][$number] = $row['changes'];
+        }
+
+        if ($row['title'] !== null && ($row['action'] === 'skip' || $row['warnings'] !== [] || $row['changes'] !== [])) {
+            $notes['titles'][$number] = $row['title'];
         }
     }
 

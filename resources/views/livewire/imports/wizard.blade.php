@@ -130,7 +130,8 @@
     {{-- 3. Preview --}}
     @if ($step === 'preview' && ! $running)
         @php
-            $keepsExisting = $importer->skipsExisting() && ! $updateExisting;
+            $updating = $importer->skipsExisting() && $canUpdate && $updateExisting;
+            $keepsExisting = $importer->skipsExisting() && ! $updating;
             // Rows that will be written with the choice made.
             $writes = $import->created_rows + ($keepsExisting ? 0 : $import->updated_rows);
         @endphp
@@ -140,13 +141,16 @@
                 <div class="is-success"><dt>{{ __('admin-panel::messages.import_stat_valid') }}</dt><dd>{{ $import->valid_rows }}</dd></div>
                 <div @class(['is-danger' => $import->error_rows > 0])><dt>{{ __('admin-panel::messages.import_stat_errors') }}</dt><dd>{{ $import->error_rows }}</dd></div>
                 <div><dt>{{ __('admin-panel::messages.import_stat_to_create') }}</dt><dd>{{ $import->created_rows }}</dd></div>
-                <div><dt>{{ __($keepsExisting ? 'admin-panel::messages.import_stat_existing' : 'admin-panel::messages.import_stat_to_update') }}</dt><dd>{{ $import->updated_rows }}</dd></div>
+                <div><dt>{{ __($keepsExisting ? 'admin-panel::messages.import_stat_existing' : 'admin-panel::messages.import_stat_to_update') }}</dt><dd>{{ $import->updated_rows + ($keepsExisting ? $unchanged : 0) }}</dd></div>
+                @if (! $keepsExisting && $unchanged > 0)
+                    <div><dt>{{ __('admin-panel::messages.import_stat_unchanged') }}</dt><dd>{{ $unchanged }}</dd></div>
+                @endif
                 @if ($import->skipped_rows > 0)
                     <div><dt>{{ __('admin-panel::messages.import_stat_ignored') }}</dt><dd>{{ $import->skipped_rows }}</dd></div>
                 @endif
             </dl>
 
-            @if ($importer->skipsExisting() && $import->updated_rows > 0)
+            @if ($importer->skipsExisting() && $canUpdate && $import->updated_rows > 0)
                 <label class="ap-import__choice">
                     <input type="checkbox" wire:model.live="updateExisting">
                     <span>
@@ -154,9 +158,11 @@
                         <span class="ap-text-muted">{{ __('admin-panel::messages.import_update_existing_hint') }}</span>
                     </span>
                 </label>
-                @if ($updateExisting)
-                    @include('admin-panel::livewire.imports.partials.notes', ['title' => __('admin-panel::messages.import_changes_title'), 'rows' => $notes['changes'], 'key' => 'change'])
-                @endif
+            @endif
+
+            {{-- Before the choice there is only something to say here when no row can be updated: why. --}}
+            @if ($updating || ($importer->skipsExisting() && $canUpdate && $import->updated_rows === 0))
+                @include('admin-panel::livewire.imports.partials.notes', ['title' => __('admin-panel::messages.import_changes_title'), 'rows' => $notes['changes'], 'key' => 'change'])
             @endif
 
             @include('admin-panel::livewire.imports.partials.preview-table')
