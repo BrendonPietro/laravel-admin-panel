@@ -4,6 +4,7 @@ namespace BrendonPietro\AdminPanel\Tests\Feature;
 
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdatePassword;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdateProfileInformation;
+use BrendonPietro\AdminPanel\Tests\Auth\User;
 use BrendonPietro\AdminPanel\Tests\TestCase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
@@ -15,6 +16,37 @@ class ProfileTest extends TestCase
         parent::setUp();
 
         $this->createUsersTable();
+    }
+
+    public function test_a_locked_profile_can_be_neither_opened_nor_changed(): void
+    {
+        $user = $this->createUser();
+        $this->actingAs($user);
+        $this->get('/admin')->assertOk()->assertSee('/admin/profile', false);
+
+        $locked = new class extends User
+        {
+            protected $table = 'users';
+
+            public function canEditProfile(): bool
+            {
+                return false;
+            }
+        };
+        $this->actingAs($locked->newQuery()->findOrFail($user->id));
+
+        $this->get('/admin')->assertOk()->assertDontSee('/admin/profile', false);
+        $this->get('/admin/profile')->assertForbidden();
+        Livewire::test(UpdatePassword::class)->assertForbidden();
+        Livewire::test(UpdateProfileInformation::class)->assertForbidden();
+    }
+
+    public function test_the_standing_notices_show_where_they_belong(): void
+    {
+        config(['admin-panel.notice' => 'Nothing here is real.', 'admin-panel.sign_in_notice' => 'Come in and look around.']);
+
+        $this->get('/admin/login')->assertOk()->assertSee('Come in and look around.')->assertDontSee('Nothing here is real.');
+        $this->actingAs($this->createUser())->get('/admin')->assertOk()->assertSee('Nothing here is real.');
     }
 
     public function test_profile_page_has_the_profile_and_password_forms(): void

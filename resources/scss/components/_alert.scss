@@ -23,3 +23,20 @@
         color: f.token('#{$name}-800');
     }
 }
+
+// A standing note about the whole installation (config "admin-panel.notice").
+.ap-notice {
+    margin: 0 0 f.space('4');
+    padding: f.space('2') f.space('3');
+    border: 1px dashed f.token('border-color');
+    border-radius: f.token('radius-md');
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+}
+
+.ap-auth__notice {
+    width: 100%;
+    max-width: 26rem;
+    margin: 0;
+    text-align: center;
+}

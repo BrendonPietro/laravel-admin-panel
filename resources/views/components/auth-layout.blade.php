@@ -32,6 +32,10 @@
             @endif
         </div>
 
+        @if (config('admin-panel.sign_in_notice'))
+            <p class="ap-notice ap-auth__notice" role="note">{{ __(config('admin-panel.sign_in_notice')) }}</p>
+        @endif
+
         <section class="ap-auth__card" aria-labelledby="ap-auth-title">
             <header class="ap-auth__header">
                 <h1 id="ap-auth-title" class="ap-auth__title">{{ $title }}</h1>

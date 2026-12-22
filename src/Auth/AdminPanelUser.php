@@ -71,6 +71,16 @@ trait AdminPanelUser
         return $access['super_admin'] || in_array($permission, $access['permissions'], true);
     }
 
+    /**
+     * Whether the user may open "My profile" (name, e-mail, password, two-step
+     * sign-in). Override it for an account that several people share, e.g. a
+     * public demonstration.
+     */
+    public function canEditProfile(): bool
+    {
+        return true;
+    }
+
     public function hasRole(string|Role $role): bool
     {
         $name = $role instanceof Role ? $role->name : $role;

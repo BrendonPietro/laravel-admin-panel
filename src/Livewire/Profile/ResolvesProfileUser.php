@@ -10,6 +10,14 @@ use Illuminate\Database\Eloquent\Model;
  */
 trait ResolvesProfileUser
 {
+    /**
+     * On every request of the component: a locked profile takes no action.
+     */
+    public function bootResolvesProfileUser(): void
+    {
+        abort_if(AdminPanel::user() !== null && ! AdminPanel::canEditProfile(), 403);
+    }
+
     protected function user(): Model
     {
         $user = AdminPanel::user();
