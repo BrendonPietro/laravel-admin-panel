@@ -4,6 +4,7 @@ namespace BrendonPietro\AdminPanel\Access;
 
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -41,7 +42,22 @@ class PermissionCache
         return $this->resolved[$key] ??= $this->cache->remember($key, now()->addDay(), fn () => $this->load($user));
     }
 
+    /**
+     * Inside a transaction, again when it ends: until the commit another request
+     * still reads the old permissions, and may cache them under the version just
+     * made; after a rollback, this one may have cached what was never saved.
+     */
     public function flush(): void
+    {
+        $this->newVersion();
+
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit(fn () => $this->newVersion());
+            DB::afterRollBack(fn () => $this->newVersion());
+        }
+    }
+
+    protected function newVersion(): void
     {
         $this->version = Str::random(12);
         $this->cache->forever(self::VERSION_KEY, $this->version);
