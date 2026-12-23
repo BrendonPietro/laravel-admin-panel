@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel\Audit;
 
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Models\AuditLog;
 use BrendonPietro\AdminPanel\Settings\SettingsRegistry;
 use Closure;
@@ -44,6 +45,10 @@ class AuditPresenter
      */
     public function subject(AuditLog $log): string
     {
+        if ($this->hidesLogin($log) && $log->auditable_id === null) {
+            return '';
+        }
+
         $title = $log->auditable_label ?? ($log->auditable_id !== null ? '#'.$log->auditable_id : '');
         $type = $this->type($log);
 
@@ -80,13 +85,21 @@ class AuditPresenter
     }
 
     /**
+     * What was typed to sign in may be a password: entries from before the "account
+     * security" mode have it, and it is not shown.
+     */
+    protected function hidesLogin(AuditLog $log): bool
+    {
+        return $log->event === 'login_failed' && AccountSecurity::enabled();
+    }
+
+    /**
      * How or why, in one line (the "Sign-ins and passwords" screen).
      */
     public function securityDetail(AuditLog $log): string
     {
         $known = array_flip(['reason', 'via', 'outcome']);
 
-        // What was typed to sign in, in entries from before the mode was turned on, is left out.
         return implode(' · ', array_column($this->properties(new AuditLog([
             'auditable_type' => $log->auditable_type,
             'properties' => array_intersect_key($log->properties ?? [], $known),
@@ -102,6 +115,11 @@ class AuditPresenter
 
         foreach ($log->properties ?? [] as $key => $value) {
             $key = (string) $key;
+
+            if (in_array($key, ['email', 'username'], true) && $this->hidesLogin($log)) {
+                continue;
+            }
+
             $labelKey = 'admin-panel::messages.audit_property_'.$key;
             $reasonKey = 'admin-panel::messages.audit_'.$key.'_'.(is_scalar($value) ? $value : '');
 

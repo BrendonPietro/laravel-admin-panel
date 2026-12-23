@@ -557,6 +557,25 @@ class AccountSecurityTest extends TestCase
         $this->assertSecretIsNowhere('wrong-horse');
     }
 
+    public function test_what_was_typed_before_the_mode_was_turned_on_is_not_shown(): void
+    {
+        $log = AuditLog::query()->create([
+            'event' => 'login_failed', 'actor_type' => 'guest', 'auditable_label' => 'my-secret-password',
+            'properties' => ['username' => 'my-secret-password', 'reason' => 'credentials'], 'created_at' => now(),
+        ]);
+        $this->actingAs($this->admin());
+
+        $this->get("/admin/audit/{$log->id}")->assertOk()->assertDontSee('my-secret-password');
+        Livewire::test(AuditLogsTable::class)->assertDontSee('my-secret-password');
+        Livewire::test(SecurityLogTable::class)->assertDontSee('my-secret-password');
+    }
+
+    public function test_another_user_in_the_same_session_is_not_signed_out(): void
+    {
+        $this->actingAs($this->person())->get('/admin')->assertOk();
+        $this->actingAs($this->admin())->get('/admin')->assertOk();
+    }
+
     public function test_the_sender_is_the_one_the_app_chooses(): void
     {
         AdminPanel::mailFrom(fn () => new Address('studio@example.com', 'Studio'));

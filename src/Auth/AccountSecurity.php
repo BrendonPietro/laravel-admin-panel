@@ -76,13 +76,14 @@ class AccountSecurity
 
     /**
      * Whether the session was opened with the password the user has now. One from
-     * before the mode was turned on is tied to it from here on.
+     * before the mode was turned on, or where the app put another user, is tied to it
+     * from here on.
      */
     public function sessionIsCurrent(Session $session, Authenticatable $user): bool
     {
         $known = $session->get(self::SESSION_KEY);
 
-        if (! is_string($known)) {
+        if (! is_string($known) || ! str_starts_with($known, $user->getAuthIdentifier().'|')) {
             $this->keepSession($session, $user);
 
             return true;
@@ -93,7 +94,9 @@ class AccountSecurity
 
     private function fingerprint(Authenticatable $user): string
     {
-        return hash_hmac('sha256', $user->getAuthIdentifier().'|'.$user->getAuthPassword(), (string) config('app.key'));
+        $id = $user->getAuthIdentifier();
+
+        return $id.'|'.hash_hmac('sha256', $id.'|'.$user->getAuthPassword(), (string) config('app.key'));
     }
 
     /**
