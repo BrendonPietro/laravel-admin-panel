@@ -25,6 +25,12 @@ trait AdminPanelUser
 
     public static function bootAdminPanelUser(): void
     {
+        static::saving(function (Model $user) {
+            if (AdminPanel::signsInWithUsername() && $user->isDirty('username')) {
+                $user->setAttribute('username', Usernames::normalize($user->getAttribute('username')));
+            }
+        });
+
         static::updated(function (Model $user) {
             $user->auditSecurityChanges();
         });

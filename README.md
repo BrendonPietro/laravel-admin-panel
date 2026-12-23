@@ -112,7 +112,7 @@ The brand name and logo shown in the sidebar come from `admin-panel.brand`.
 
 The panel signs users in with [Laravel Fortify](https://github.com/laravel/fortify) as the backend (password hashing and reset, rate limiting, TOTP two-factor authentication), on the panel's own screens:
 
-- sign in with e-mail and password, with "remember me" and a lock after 5 wrong attempts per minute;
+- sign in with e-mail (or a [username](#signing-in-with-a-username)) and password, with "remember me" and a lock after 5 wrong attempts per minute;
 - "forgot password" e-mail with a reset link (the e-mail uses the panel's layout and translations);
 - optional two-factor authentication per user: QR code plus a confirmation code to turn it on, 8 recovery codes, and the password to turn it off or see the codes;
 - "My profile" page (user menu in the topbar): name, e-mail, password and two-factor authentication;
@@ -149,6 +149,40 @@ php artisan admin-panel:user --name="Ada Lovelace" --email=ada@example.com --pas
 
 Configure mail delivery as usual (`MAIL_MAILER=log` writes the e-mails to the log during development).
 
+### Signing in with a username
+
+By default users sign in with their e-mail. To use a username instead, publish and run its migration, which adds a nullable, unique `users.username` column, **before** changing the option:
+
+```bash
+php artisan vendor:publish --tag=admin-panel-username-migration
+php artisan migrate
+```
+
+```php
+'auth' => [
+    // ...
+    'login' => 'username',
+],
+```
+
+- **Usernames** have 3 to 50 letters without accents, numbers, dots, hyphens and underscores, and start with a letter or a number. Upper and lower case are the same: they are saved in lower case. The user's name stays a separate field.
+- **Existing users** have no username yet and keep signing in with their e-mail, typed in the same field, until they get one on the users screen or on "My profile". From then on only the username signs them in. A username can be changed, but not taken away.
+- **Who changes it**: whoever creates the user chooses it; later, only the user and super admins.
+- The username is on the login, users and profile screens, in the users search and in the audit log. The lock after wrong attempts, the two-factor authentication and the inactive users work as before, and the error message doesn't tell whether the user exists.
+- The commands take it too: `admin-panel:user --name="Ada Lovelace" --username=ada` and `admin-panel:super-admin ada`.
+- "Forgot password" still goes by e-mail.
+
+Users may also have **no e-mail** (e.g. a shared computer, or people who won't give a personal one). It needs a second migration, which makes `users.email` nullable, and `'email_optional' => true`:
+
+```bash
+php artisan vendor:publish --tag=admin-panel-optional-email-migration
+php artisan migrate
+```
+
+Someone without an e-mail can't reset a forgotten password: a user who may edit them sets a new one on the users screen. Code of the app that uses `$user->email` must expect `null`, and so must going back to the e-mail login: give everyone an e-mail first.
+
+Apps that published the package's views need to publish the sign-in, user and profile ones again to get the new field.
+
 ### Protected routes
 
 Every panel route requires a signed-in user. Put your own panel pages in the `admin-panel` middleware group, which adds the login check (and the two-factor requirement, when on) to `admin-panel.middleware`:
@@ -172,6 +206,8 @@ Under `admin-panel.path`, "access denied" (403) and "page not found" (404) are s
     'guard' => env('ADMIN_PANEL_GUARD', 'web'),          // auth guard (config/auth.php)
     'passwords' => env('ADMIN_PANEL_PASSWORDS', 'users'), // password broker (config/auth.php)
     'home' => null,                                       // where users land after signing in; null: the panel home
+    'login' => env('ADMIN_PANEL_LOGIN', 'email'),         // what users type to sign in: "email" or "username"
+    'email_optional' => env('ADMIN_PANEL_EMAIL_OPTIONAL', false), // users with a username may have no e-mail
     'two_factor' => [
         'enabled' => env('ADMIN_PANEL_TWO_FACTOR', true),             // false hides it everywhere
         'required' => env('ADMIN_PANEL_TWO_FACTOR_REQUIRED', false), // users without it are sent to their profile
@@ -261,7 +297,7 @@ What goes in:
 
 - **model changes**: created, updated (only the fields that changed), deleted and, with soft deletes, restored, for models with the `Auditable` trait. Users and roles already have it;
 - **relation changes**: a user's roles and a role's permissions, shown as added and removed;
-- **security events** of the panel guard: sign-in, failed sign-in (with the e-mail used and the reason, never the password), sign-out, password change, two-factor authentication turned on or off, new recovery codes, user deactivated or reactivated;
+- **security events** of the panel guard: sign-in, failed sign-in (with the e-mail or username used and the reason, never the password), sign-out, password change, two-factor authentication turned on or off, new recovery codes, user deactivated or reactivated;
 - **settings changes** (see Settings);
 - **the app's own events**, with `AdminPanel::audit()`.
 

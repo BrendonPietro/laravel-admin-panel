@@ -42,12 +42,19 @@ return [
     | in (null: the panel home). Two-factor authentication (TOTP) can be
     | turned off, or be `required` before any panel page is shown.
     |
+    | `login` is what users type to sign in: "email" or "username", which
+    | needs the users.username column (see the README). `email_optional`
+    | lets users with a username have no e-mail: they can't reset a
+    | forgotten password by themselves.
+    |
     */
 
     'auth' => [
         'guard' => env('ADMIN_PANEL_GUARD', 'web'),
         'passwords' => env('ADMIN_PANEL_PASSWORDS', 'users'),
         'home' => null,
+        'login' => env('ADMIN_PANEL_LOGIN', 'email'),
+        'email_optional' => env('ADMIN_PANEL_EMAIL_OPTIONAL', false),
         'two_factor' => [
             'enabled' => env('ADMIN_PANEL_TWO_FACTOR', true),
             'required' => env('ADMIN_PANEL_TWO_FACTOR_REQUIRED', false),

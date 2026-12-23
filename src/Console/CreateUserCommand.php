@@ -3,6 +3,8 @@
 namespace BrendonPietro\AdminPanel\Console;
 
 use BrendonPietro\AdminPanel\Access\SuperAdmins;
+use BrendonPietro\AdminPanel\Auth\Usernames;
+use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
@@ -21,13 +23,16 @@ use function Laravel\Prompts\text;
  *
  *     php artisan admin-panel:user
  *     php artisan admin-panel:user --name="Ada Lovelace" --email=ada@example.com --password=secret-password --super-admin
+ *
+ * When users sign in with a username (admin-panel.auth.login), add --username=ada.
  */
 #[AsCommand(name: 'admin-panel:user')]
 class CreateUserCommand extends Command
 {
     protected $signature = 'admin-panel:user
         {--name= : The user\'s name}
-        {--email= : The e-mail used to sign in}
+        {--username= : The username used to sign in, when users sign in with one}
+        {--email= : The e-mail used to sign in, or to reset the password when users sign in with a username}
         {--password= : The password (asked for when omitted)}
         {--super-admin : Give the user the super admin role (allowed everything)}';
 
@@ -37,15 +42,28 @@ class CreateUserCommand extends Command
     {
         $model = $this->userModel();
         $interactive = $this->input->isInteractive();
+        $withUsername = AdminPanel::signsInWithUsername();
+
+        if (! $withUsername && $this->option('username') !== null) {
+            $this->components->error(__('admin-panel::messages.username_not_used'));
+
+            return self::FAILURE;
+        }
 
         $input = [
             'name' => $this->option('name') ?? ($interactive ? text(
                 label: __('admin-panel::messages.profile_name'),
                 required: true,
             ) : null),
+            ...($withUsername ? ['username' => Usernames::normalize($this->option('username') ?? ($interactive ? text(
+                label: __('admin-panel::messages.auth_username'),
+                required: true,
+                validate: fn (string $value) => $this->firstError(['username' => Usernames::normalize($value)], $model, 'username'),
+                hint: __('admin-panel::messages.username_hint'),
+            ) : null))] : []),
             'email' => $this->option('email') ?? ($interactive ? text(
                 label: __('admin-panel::messages.auth_email'),
-                required: true,
+                required: ! AdminPanel::emailIsOptional(),
                 validate: fn (string $value) => $this->firstError(['email' => $value], $model, 'email'),
             ) : null),
             'password' => $this->option('password') ?? ($interactive ? password(
@@ -55,8 +73,13 @@ class CreateUserCommand extends Command
             ) : null),
         ];
 
-        $validator = Validator::make($input, $this->rules($model), attributes: [
+        if ($withUsername && $input['email'] === '') {
+            $input['email'] = null;
+        }
+
+        $validator = Validator::make($input, $this->rules($model), Usernames::messages(), [
             'name' => __('admin-panel::messages.profile_name'),
+            'username' => __('admin-panel::messages.auth_username'),
             'email' => __('admin-panel::messages.auth_email'),
             'password' => __('admin-panel::messages.auth_password'),
         ]);
@@ -78,6 +101,7 @@ class CreateUserCommand extends Command
         $user = new $model;
         $user->forceFill([
             'name' => $input['name'],
+            ...($withUsername ? ['username' => $input['username']] : []),
             'email' => $input['email'],
             'password' => Hash::make($input['password']),
         ])->save();
@@ -86,7 +110,7 @@ class CreateUserCommand extends Command
             $user->syncRoles([SuperAdmins::role()]);
         }
 
-        $this->components->info(__($superAdmin ? 'admin-panel::messages.super_admin_created' : 'admin-panel::messages.user_created', ['email' => $user->email]));
+        $this->components->info(__($superAdmin ? 'admin-panel::messages.super_admin_created' : 'admin-panel::messages.user_created', ['email' => AdminPanel::loginName($user)]));
 
         return self::SUCCESS;
     }
@@ -99,7 +123,8 @@ class CreateUserCommand extends Command
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique($model, 'email')],
+            ...(AdminPanel::signsInWithUsername() ? ['username' => Usernames::rules($model)] : []),
+            'email' => [AdminPanel::emailIsOptional() ? 'nullable' : 'required', 'string', 'email', 'max:255', Rule::unique($model, 'email')],
             'password' => ['required', 'string', Password::defaults()],
         ];
     }
@@ -110,7 +135,8 @@ class CreateUserCommand extends Command
      */
     protected function firstError(array $input, string $model, string $field): ?string
     {
-        $validator = Validator::make($input, [$field => $this->rules($model)[$field]], attributes: [
+        $validator = Validator::make($input, [$field => $this->rules($model)[$field]], Usernames::messages(), [
+            'username' => __('admin-panel::messages.auth_username'),
             'email' => __('admin-panel::messages.auth_email'),
             'password' => __('admin-panel::messages.auth_password'),
         ]);

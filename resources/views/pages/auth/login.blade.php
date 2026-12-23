@@ -1,18 +1,33 @@
+@php($withUsername = \BrendonPietro\AdminPanel\Facades\AdminPanel::signsInWithUsername())
+
 <x-admin-panel::auth-layout
     :title="__('admin-panel::messages.auth_login_title')"
-    :description="__('admin-panel::messages.auth_login_description')"
+    :description="__($withUsername ? 'admin-panel::messages.auth_login_description_username' : 'admin-panel::messages.auth_login_description')"
 >
     <form method="POST" action="{{ route('admin-panel.login.store') }}" class="ap-auth__form" novalidate>
         @csrf
 
-        <x-admin-panel::input
-            name="email"
-            type="email"
-            :label="__('admin-panel::messages.auth_email')"
-            autocomplete="username"
-            required
-            autofocus
-        />
+        @if ($withUsername)
+            <x-admin-panel::input
+                name="username"
+                :label="__('admin-panel::messages.auth_username')"
+                autocomplete="username"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                required
+                autofocus
+            />
+        @else
+            <x-admin-panel::input
+                name="email"
+                type="email"
+                :label="__('admin-panel::messages.auth_email')"
+                autocomplete="username"
+                required
+                autofocus
+            />
+        @endif
 
         <x-admin-panel::input
             name="password"

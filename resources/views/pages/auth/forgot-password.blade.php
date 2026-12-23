@@ -5,6 +5,10 @@
     <form method="POST" action="{{ route('admin-panel.password.email') }}" class="ap-auth__form" novalidate>
         @csrf
 
+        @if (\BrendonPietro\AdminPanel\Facades\AdminPanel::emailIsOptional())
+            <p class="ap-auth__description">{{ __('admin-panel::messages.auth_forgot_without_email') }}</p>
+        @endif
+
         <x-admin-panel::input
             name="email"
             type="email"

@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
+use Laravel\Fortify\Fortify;
 
 /**
  * Requires a signed-in, active user on the panel's guard. Guests go to the
@@ -35,7 +36,7 @@ class Authenticate extends Middleware
             $request->session()->invalidate();
             $request->session()->regenerateToken();
             $request->session()->flash('errors', (new ViewErrorBag)->put('default', new MessageBag([
-                'email' => [__('admin-panel::messages.auth_inactive')],
+                Fortify::username() => [__('admin-panel::messages.auth_inactive')],
             ])));
         }
 
