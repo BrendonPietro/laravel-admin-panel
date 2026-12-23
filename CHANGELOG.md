@@ -1,0 +1,12 @@
+# Changelog
+
+All notable changes to this package. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/): a change that breaks an app using the
+package only ships in a new major version.
+
+## [Unreleased]
+
+### Added
+
+- Signing in with a username instead of the e-mail (`admin-panel.auth.login`), with opt-in migrations
+  for the `users.username` column and for users without an e-mail. Off by default.
