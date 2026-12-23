@@ -3,7 +3,9 @@
 namespace BrendonPietro\AdminPanel\Spreadsheets;
 
 use OpenSpout\Common\Entity\Style\Border;
+use OpenSpout\Common\Entity\Style\BorderName;
 use OpenSpout\Common\Entity\Style\BorderPart;
+use OpenSpout\Common\Entity\Style\BorderWidth;
 use OpenSpout\Common\Entity\Style\Color;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
@@ -17,28 +19,29 @@ final class SheetStyles
 {
     public static function header(): Style
     {
-        return (new Style)
-            ->setFontBold()
-            ->setFontColor(Color::WHITE)
-            ->setBackgroundColor(self::color('header_background', '334155'))
-            ->setShouldWrapText()
-            ->setBorder(new Border(new BorderPart(Border::BOTTOM, self::color('header_border', '1E293B'), Border::WIDTH_THIN)));
+        return new Style(
+            fontBold: true,
+            fontColor: Color::WHITE,
+            shouldWrapText: true,
+            border: new Border(new BorderPart(BorderName::BOTTOM, self::color('header_border', '1E293B'), BorderWidth::THIN)),
+            backgroundColor: self::color('header_background', '334155'),
+        );
     }
 
     public static function error(): Style
     {
-        return (new Style)->setBackgroundColor(self::color('error_background', 'FDE8E8'))->setShouldWrapText();
+        return new Style(shouldWrapText: true, backgroundColor: self::color('error_background', 'FDE8E8'));
     }
 
     /** The template's example rows: to read, not to keep. */
     public static function example(): Style
     {
-        return (new Style)->setFontItalic()->setFontColor(self::color('example_text', '64748B'));
+        return new Style(fontItalic: true, fontColor: self::color('example_text', '64748B'));
     }
 
     public static function wrap(): Style
     {
-        return (new Style)->setShouldWrapText();
+        return new Style(shouldWrapText: true);
     }
 
     /**
@@ -46,7 +49,7 @@ final class SheetStyles
      */
     public static function freezeHeader(Writer $writer): void
     {
-        $writer->getCurrentSheet()->setSheetView((new SheetView)->setFreezeRow(2));
+        $writer->getCurrentSheet()->setSheetView(new SheetView(freezeRow: 2));
     }
 
     /**

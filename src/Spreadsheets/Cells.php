@@ -18,7 +18,8 @@ final class Cells
      */
     public static function row(array $values, ?Style $style = null): Row
     {
-        return new Row(array_map(fn ($value) => self::make($value), $values), $style);
+        // A row has no style of its own: each of its cells takes it.
+        return new Row(array_map(fn ($value) => self::make($value, $style), $values));
     }
 
     public static function make(mixed $value, ?Style $style = null): Cell
