@@ -10,3 +10,5 @@ package only ships in a new major version.
 
 - Signing in with a username instead of the e-mail (`admin-panel.auth.login`), with opt-in migrations
   for the `users.username` column and for users without an e-mail. Off by default.
+- `admin-panel.brand.sign_in_logo`: a logo for the sign-in screens only, shown larger than the
+  sidebar's `brand.logo`.

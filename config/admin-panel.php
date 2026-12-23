@@ -214,11 +214,16 @@ return [
     | Name and logo shown in the sidebar. `logo` is a URL or a path relative
     | to the public directory; when null, the name is shown instead.
     |
+    | `sign_in_logo` is a logo for the sign-in screens only, shown larger than
+    | `logo` (e.g. the full logo with its tagline, too tall for the sidebar).
+    | When null, the sign-in screens show `logo`, or the name.
+    |
     */
 
     'brand' => [
         'name' => env('ADMIN_PANEL_NAME', env('APP_NAME', 'Laravel')),
         'logo' => null,
+        'sign_in_logo' => null,
     ],
 
     /*

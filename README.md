@@ -106,7 +106,7 @@ Wrap panel pages in the layout component. The sidebar, topbar, page title and br
 
 Breadcrumb items are strings or `['label' => …, 'url' => …]` arrays; the last one is the current page. Other slots: `head`, `scripts`, `topbar` and `sidebarFooter`.
 
-The brand name and logo shown in the sidebar come from `admin-panel.brand`.
+The brand name and logo shown in the sidebar come from `admin-panel.brand`. `brand.sign_in_logo` puts another logo on the sign-in screens, shown larger (up to 16 × 11 rem), with the brand name as its alternative text; without it, those screens show `brand.logo` or the name.
 
 ## Authentication
 

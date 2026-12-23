@@ -8,6 +8,7 @@ use BrendonPietro\AdminPanel\Navigation\MenuGroup;
 use BrendonPietro\AdminPanel\Navigation\MenuItem;
 use BrendonPietro\AdminPanel\Tests\TestCase;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 
@@ -127,6 +128,36 @@ class LayoutTest extends TestCase
         $this->get('/admin')
             ->assertOk()
             ->assertSee('<img src="'.asset('images/logo.svg').'" alt="Acme Admin">', false);
+    }
+
+    public function test_the_sign_in_logo_shows_on_the_sign_in_screen_only(): void
+    {
+        config(['admin-panel.brand.sign_in_logo' => 'images/full-logo.png']);
+
+        $this->get('/admin')->assertOk()->assertDontSee('full-logo.png', false);
+
+        Auth::forgetUser();
+
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('src="'.asset('images/full-logo.png').'"', false)
+            ->assertSee('alt="Acme Admin"', false)
+            ->assertSee('ap-auth__logo--sign-in', false)
+            ->assertDontSee('ap-auth__brand-name', false);
+    }
+
+    public function test_the_sign_in_screen_falls_back_to_the_logo_and_then_to_the_name(): void
+    {
+        Auth::forgetUser();
+
+        $this->get('/admin/login')->assertOk()->assertSee('<span class="ap-auth__brand-name">Acme Admin</span>', false);
+
+        config(['admin-panel.brand.logo' => 'images/logo.svg']);
+
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('src="'.asset('images/logo.svg').'"', false)
+            ->assertDontSee('ap-auth__logo--sign-in', false);
     }
 
     public function test_breadcrumbs_component_can_skip_home(): void
