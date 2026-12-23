@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel\Http\Controllers\Auth;
 
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ class AuthPageController
 
     public function forgotPassword(): View
     {
-        return view('admin-panel::pages.auth.forgot-password');
+        return view(AccountSecurity::enabled() ? 'admin-panel::pages.auth.recover-password' : 'admin-panel::pages.auth.forgot-password');
     }
 
     public function resetPassword(Request $request, string $token): View

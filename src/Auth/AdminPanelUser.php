@@ -6,10 +6,12 @@ use BrendonPietro\AdminPanel\Access\PermissionCache;
 use BrendonPietro\AdminPanel\Audit\Auditable;
 use BrendonPietro\AdminPanel\Audit\Auditor;
 use BrendonPietro\AdminPanel\Auth\Notifications\ResetPassword;
+use BrendonPietro\AdminPanel\Auth\Recovery\RecoveryLink;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Models\Role;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
@@ -29,9 +31,18 @@ trait AdminPanelUser
             if (AdminPanel::signsInWithUsername() && $user->isDirty('username')) {
                 $user->setAttribute('username', Usernames::normalize($user->getAttribute('username')));
             }
+
+            // A new password ends "remember me" on every device.
+            if (AccountSecurity::enabled() && $user->exists && $user->isDirty('password')) {
+                $user->setRememberToken(Str::random(60));
+            }
         });
 
         static::updated(function (Model $user) {
+            if (AccountSecurity::enabled() && $user->wasChanged(['password', 'email'])) {
+                $user->forgetRecoveryLinks();
+            }
+
             $user->auditSecurityChanges();
         });
     }
@@ -164,11 +175,26 @@ trait AdminPanelUser
             $events[] = $this->isActive() ? 'user_activated' : 'user_deactivated';
         }
 
+        $via = AccountSecurity::enabled() ? app(AccountSecurity::class)->via() : null;
+
         // Without a signed-in user (e.g. the password reset link), the user acted on their own account.
-        $actor = AdminPanel::user() ?? ($auditor->request() ? $this : null);
+        $actor = ($via === AccountSecurity::VIA_LINK ? $this : AdminPanel::user()) ?? ($auditor->request() ? $this : null);
 
         foreach ($events as $event) {
-            $auditor->record($event, $this, actor: $actor);
+            $auditor->record($event, $this, properties: $event === 'password_changed' && $via !== null ? ['via' => $via] : [], actor: $actor);
+        }
+    }
+
+    /**
+     * A recovery link is for one password and one e-mail address: with either
+     * changed it must not open the account, or the one that gets the address.
+     */
+    protected function forgetRecoveryLinks(): void
+    {
+        $broker = RecoveryLink::broker();
+
+        foreach (array_unique(array_filter([$this->getAttribute('email'), $this->getRawOriginal('email')])) as $email) {
+            $broker->deleteToken((clone $this)->forceFill(['email' => $email]));
         }
     }
 }

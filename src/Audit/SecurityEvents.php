@@ -2,15 +2,22 @@
 
 namespace BrendonPietro\AdminPanel\Audit;
 
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
+use BrendonPietro\AdminPanel\Auth\LoginCredentials;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
+use BrendonPietro\AdminPanel\Models\Role;
 use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
 
 /**
  * Sign-in events of the panel's guard in the audit log: login, failed
@@ -33,6 +40,7 @@ class SecurityEvents
         return [
             Login::class => 'login',
             Failed::class => 'failed',
+            Lockout::class => 'lockedOut',
             Logout::class => 'logout',
             TwoFactorAuthenticationFailed::class => 'twoFactorFailed',
             RecoveryCodesGenerated::class => 'recoveryCodesGenerated',
@@ -42,6 +50,10 @@ class SecurityEvents
     public function login(Login $event): void
     {
         if ($this->panelGuard($event->guard)) {
+            if (AccountSecurity::enabled() && request()->hasSession()) {
+                app(AccountSecurity::class)->keepSession(request()->session(), $event->user);
+            }
+
             $this->auditor()->record('login', $this->model($event->user), actor: $event->user);
         }
     }
@@ -61,6 +73,13 @@ class SecurityEvents
             $withUsername => 'username_credentials',
             default => 'credentials',
         };
+        // People type their password there by mistake: without an account, only that it happened.
+        if (AccountSecurity::enabled()) {
+            $this->auditor()->record('login_failed', $user, properties: ['reason' => $user === null ? 'unknown_account' : $reason]);
+
+            return;
+        }
+
         // In the "username" mode, users without a username yet type their e-mail.
         $property = $withUsername && ! (is_scalar($username) && str_contains((string) $username, '@')) ? 'username' : 'email';
 
@@ -70,6 +89,33 @@ class SecurityEvents
             properties: array_filter([$property => is_scalar($username) ? (string) $username : null, 'reason' => $reason]),
             label: $user === null && is_scalar($username) ? mb_substr((string) $username, 0, 255) : null,
         );
+    }
+
+    /**
+     * Too many wrong attempts, once for each lock. Only in the "account security" mode.
+     */
+    public function lockedOut(Lockout $event): void
+    {
+        $request = $event->request;
+
+        if (! AccountSecurity::enabled() || ! $request->routeIs('admin-panel.login.store')) {
+            return;
+        }
+
+        $limiter = app(LoginRateLimiter::class);
+
+        if (! Cache::add('admin-panel.locked|'.sha1($limiter->throttleKeyFor($request)), true, max(1, $limiter->availableIn($request)))) {
+            return;
+        }
+
+        $login = $request->input(Fortify::username());
+        $user = match (true) {
+            ! is_string($login) || $login === '' => null,
+            AdminPanel::signsInWithUsername() => Role::userModel()::query()->where(Arr::except(LoginCredentials::from($request), 'password'))->first(),
+            default => Role::userModel()::query()->where('email', $login)->first(),
+        };
+
+        $this->auditor()->record('login_locked', $user, properties: $user === null ? ['reason' => 'unknown_account'] : []);
     }
 
     public function logout(Logout $event): void

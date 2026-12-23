@@ -1,12 +1,15 @@
 <?php
 
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Http\Controllers\AccessPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\AuditPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\Auth\AuthPageController;
+use BrendonPietro\AdminPanel\Http\Controllers\Auth\RecoveryController;
 use BrendonPietro\AdminPanel\Http\Controllers\DashboardController;
 use BrendonPietro\AdminPanel\Http\Controllers\ExportController;
 use BrendonPietro\AdminPanel\Http\Controllers\ImportController;
 use BrendonPietro\AdminPanel\Http\Controllers\ProfileController;
+use BrendonPietro\AdminPanel\Http\Controllers\SecurityPageController;
 use BrendonPietro\AdminPanel\Http\Controllers\SettingsPageController;
 use BrendonPietro\AdminPanel\Http\Middleware\RedirectIfAuthenticated;
 use Illuminate\Support\Facades\Route;
@@ -18,18 +21,22 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 Route::prefix(config('admin-panel.path'))
     ->name('admin-panel.')
     ->group(function () {
+        $accountSecurity = AccountSecurity::enabled();
+
         // Sign-in screens (guests only). The POST routes are handled by Laravel Fortify.
-        Route::middleware([...config('admin-panel.middleware'), RedirectIfAuthenticated::class])->group(function () {
+        Route::middleware([...config('admin-panel.middleware'), RedirectIfAuthenticated::class])->group(function () use ($accountSecurity) {
             Route::get('login', [AuthPageController::class, 'login'])->name('login');
             Route::post('login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 
             Route::get('forgot-password', [AuthPageController::class, 'forgotPassword'])->name('password.request');
-            Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+            Route::post('forgot-password', [$accountSecurity ? RecoveryController::class : PasswordResetLinkController::class, 'store'])
                 ->middleware('throttle:admin-panel.password-reset')
                 ->name('password.email');
 
-            Route::get('reset-password/{token}', [AuthPageController::class, 'resetPassword'])->name('password.reset');
-            Route::post('reset-password', [NewPasswordController::class, 'store'])->name('password.update');
+            if (! $accountSecurity) {
+                Route::get('reset-password/{token}', [AuthPageController::class, 'resetPassword'])->name('password.reset');
+                Route::post('reset-password', [NewPasswordController::class, 'store'])->name('password.update');
+            }
 
             if (config('admin-panel.auth.two_factor.enabled')) {
                 Route::get('two-factor-challenge', [AuthPageController::class, 'twoFactorChallenge'])->name('two-factor.login');
@@ -39,8 +46,21 @@ Route::prefix(config('admin-panel.path'))
             }
         });
 
+        // The recovery link, whoever is signed in on this browser.
+        if ($accountSecurity) {
+            Route::controller(RecoveryController::class)->middleware(config('admin-panel.middleware'))->group(function () {
+                Route::get('reset-password', 'link')->name('password.reset');
+                Route::get('new-password', 'edit')->name('password.choose');
+
+                Route::middleware('throttle:admin-panel.recovery-link')->group(function () {
+                    Route::post('reset-password', 'open')->name('password.open');
+                    Route::post('new-password', 'update')->name('password.update');
+                });
+            });
+        }
+
         // Panel pages: the "admin-panel" middleware group requires a signed-in user.
-        Route::middleware('admin-panel')->group(function () {
+        Route::middleware('admin-panel')->group(function () use ($accountSecurity) {
             Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
             Route::get('profile', ProfileController::class)->name('profile');
@@ -66,6 +86,10 @@ Route::prefix(config('admin-panel.path'))
                     Route::get('audit', 'index')->name('audit.index');
                     Route::get('audit/{log}', 'show')->whereNumber('log')->name('audit.show');
                 });
+            }
+
+            if ($accountSecurity && config('admin-panel.audit.enabled')) {
+                Route::get('security', SecurityPageController::class)->name('security.index');
             }
 
             if (config('admin-panel.settings.enabled')) {

@@ -7,7 +7,9 @@ use BrendonPietro\AdminPanel\Access\PermissionRegistry;
 use BrendonPietro\AdminPanel\Audit\Auditor;
 use BrendonPietro\AdminPanel\Audit\AuditRegistry;
 use BrendonPietro\AdminPanel\Audit\SecurityEvents;
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Auth\AttemptWithUsername;
+use BrendonPietro\AdminPanel\Auth\PrivateLoginRateLimiter;
 use BrendonPietro\AdminPanel\Auth\RedirectIfTwoFactorAuthenticatable;
 use BrendonPietro\AdminPanel\Auth\ResetUserPassword;
 use BrendonPietro\AdminPanel\Auth\Responses\FailedTwoFactorLoginResponse;
@@ -36,6 +38,8 @@ use BrendonPietro\AdminPanel\Livewire\Imports\ImportWizard;
 use BrendonPietro\AdminPanel\Livewire\Profile\TwoFactorAuthentication;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdatePassword;
 use BrendonPietro\AdminPanel\Livewire\Profile\UpdateProfileInformation;
+use BrendonPietro\AdminPanel\Livewire\Security\SecurityLogTable;
+use BrendonPietro\AdminPanel\Livewire\Security\UserPassword;
 use BrendonPietro\AdminPanel\Livewire\Settings\SettingsForm;
 use BrendonPietro\AdminPanel\Models\Import;
 use BrendonPietro\AdminPanel\Models\Role;
@@ -71,6 +75,7 @@ use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -86,6 +91,7 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->app->singleton(SettingsRegistry::class);
         $this->app->singleton(ImporterRegistry::class);
         $this->app->singleton(WidgetRegistry::class);
+        $this->app->scoped(AccountSecurity::class);
         $this->app->scoped(Auditor::class);
         $this->app->scoped(SettingsRepository::class);
         $this->app->scoped(PermissionCache::class);
@@ -120,6 +126,8 @@ class AdminPanelServiceProvider extends ServiceProvider
         Livewire::component('admin-panel.access.roles-table', RolesTable::class);
         Livewire::component('admin-panel.access.role-form', RoleForm::class);
         Livewire::component('admin-panel.audit.logs-table', AuditLogsTable::class);
+        Livewire::component('admin-panel.security.log-table', SecurityLogTable::class);
+        Livewire::component('admin-panel.security.user-password', UserPassword::class);
         Livewire::component('admin-panel.settings.form', SettingsForm::class);
         Livewire::component('admin-panel.imports.wizard', ImportWizard::class);
 
@@ -204,6 +212,10 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, PasswordResetLinkResponse::class);
         $this->app->bind(PasswordResetResponseContract::class, PasswordResetResponse::class);
         $this->app->bind(FailedPasswordResetResponse::class, PasswordResetResponse::class);
+        if (AccountSecurity::enabled()) {
+            $this->app->bind(LoginRateLimiter::class, PrivateLoginRateLimiter::class);
+        }
+
         $this->app->singleton(ResetsUserPasswords::class, ResetUserPassword::class);
         $this->app->scoped(RedirectsIfTwoFactorAuthenticatable::class, RedirectIfTwoFactorAuthenticatable::class);
 
@@ -213,10 +225,23 @@ class AdminPanelServiceProvider extends ServiceProvider
                 'code' => __('admin-panel::messages.auth_two_factor_throttle'),
             ])));
 
-        RateLimiter::for('admin-panel.password-reset', fn (Request $request) => Limit::perMinute(5)
-            ->by('admin-panel.password-reset|'.$request->ip())
-            ->response(fn () => back()->withInput()->withErrors([
-                'email' => __('admin-panel::messages.auth_reset_throttled'),
+        RateLimiter::for('admin-panel.password-reset', function (Request $request) {
+            $limit = fn (Limit $limit, string $key) => $limit
+                ->by($key.'|'.$request->ip())
+                ->response(fn () => back()->withInput()->withErrors([
+                    AccountSecurity::enabled() ? 'login' : 'email' => __('admin-panel::messages.auth_reset_throttled'),
+                ]));
+
+            return array_filter([
+                $limit(Limit::perMinute(5), 'admin-panel.password-reset'),
+                AccountSecurity::enabled() ? $limit(Limit::perHour(20), 'admin-panel.password-reset-hour') : null,
+            ]);
+        });
+
+        RateLimiter::for('admin-panel.recovery-link', fn (Request $request) => Limit::perMinute(20)
+            ->by('admin-panel.recovery-link|'.$request->ip())
+            ->response(fn () => redirect()->route('admin-panel.password.request')->withErrors([
+                'login' => __('admin-panel::messages.auth_reset_throttled'),
             ])));
 
         // Panel pages and the app's own panel routes: ->middleware('admin-panel').
@@ -350,6 +375,13 @@ class AdminPanelServiceProvider extends ServiceProvider
                     ->activeOn('admin-panel.audit.*')
                     ->icon('rotate-ccw-clock')
                     ->can('audit.view');
+            }
+
+            if (AccountSecurity::enabled() && config('admin-panel.audit.enabled')) {
+                $access[] = MenuItem::make('admin-panel::messages.security')
+                    ->route('admin-panel.security.index')
+                    ->icon('key-round')
+                    ->visibleWhen(fn () => AccountSecurity::isSuperAdmin());
             }
 
             if ($access !== []) {

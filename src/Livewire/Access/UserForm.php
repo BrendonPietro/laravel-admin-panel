@@ -3,6 +3,7 @@
 namespace BrendonPietro\AdminPanel\Livewire\Access;
 
 use BrendonPietro\AdminPanel\Access\SuperAdmins;
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Auth\Usernames;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Models\Role;
@@ -81,6 +82,24 @@ class UserForm extends Component
     }
 
     /**
+     * Whether the signed-in user may choose this user's e-mail. In the "account security"
+     * mode it is where the recovery link goes: someone else's is for super admins.
+     */
+    public static function canChangeEmail(?Model $user): bool
+    {
+        return $user === null || ! AccountSecurity::enabled() || AccountSecurity::isSuperAdmin() || $user->is(AdminPanel::user());
+    }
+
+    /**
+     * Whether the form has the password. In the "account security" mode it is only for new
+     * users: the UserPassword component and "My profile" change the others'.
+     */
+    protected function setsPassword(): bool
+    {
+        return $this->userKey === null || ! AccountSecurity::enabled();
+    }
+
+    /**
      * Why the signed-in user can't deactivate this user, or null when they can.
      */
     public static function deactivationError(Model $user): ?string
@@ -107,6 +126,12 @@ class UserForm extends Component
         $roleOptions = $this->roleOptions();
         $withUsername = AdminPanel::signsInWithUsername();
         $changesUsername = $withUsername && static::canChangeUsername($user);
+        $changesEmail = static::canChangeEmail($user);
+        abort_if(! $this->setsPassword() && $this->password !== '', 403);
+
+        if (! $changesEmail) {
+            $this->email = (string) $user->email;
+        }
 
         $this->username = match (true) {
             $changesUsername => (string) Usernames::normalize($this->username),
@@ -118,7 +143,7 @@ class UserForm extends Component
             'name' => ['required', 'string', 'max:255'],
             // A username can be changed, never taken away; without one, the e-mail signs in.
             ...($changesUsername ? ['username' => Usernames::rules($model, $user === null || $user->username !== null, $this->userKey)] : []),
-            'email' => [AdminPanel::emailIsOptional() && $this->username !== '' ? 'nullable' : 'required', 'string', 'email', 'max:255', Rule::unique($model, 'email')->ignore($this->userKey, (new $model)->getKeyName())],
+            'email' => ! $changesEmail ? ['nullable'] : [AdminPanel::emailIsOptional() && $this->username !== '' ? 'nullable' : 'required', 'string', 'email', 'max:255', Rule::unique($model, 'email')->ignore($this->userKey, (new $model)->getKeyName())],
             'password' => [$user === null ? 'required' : 'nullable', 'string', Password::defaults(), 'confirmed'],
             'roles' => ['array'],
             'roles.*' => [Rule::in(array_keys($roleOptions))],
@@ -200,6 +225,8 @@ class UserForm extends Component
             'withUsername' => $withUsername,
             'emailOptional' => AdminPanel::emailIsOptional(),
             'usernameLocked' => ! static::canChangeUsername($user),
+            'emailLocked' => ! static::canChangeEmail($this->userKey !== null ? $this->user() : null),
+            'withPassword' => $this->setsPassword(),
             'usernameMissing' => $user !== null && $user->username === null,
             'roleOptions' => $this->roleOptions(),
             'editing' => $this->userKey !== null,

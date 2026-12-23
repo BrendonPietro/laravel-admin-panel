@@ -3,6 +3,11 @@
 
 // User and role forms ------------------------------------------------------------
 
+// The password of the user, after their form.
+.ap-access-form + .ap-access-form {
+    margin-top: f.token('grid-gap');
+}
+
 .ap-access-form {
     display: flex;
     flex-direction: column;

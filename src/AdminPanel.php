@@ -18,6 +18,8 @@ use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Mail\Mailables\Address;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -32,6 +34,8 @@ class AdminPanel
 {
     /** @var array<int, Closure(Menu): mixed> */
     protected array $menuBuilders = [];
+
+    protected ?Closure $mailSender = null;
 
     public function __construct(
         protected IconRegistry $icons,
@@ -243,6 +247,29 @@ class AdminPanel
     public function user(): ?Authenticatable
     {
         return $this->guard()->user();
+    }
+
+    /**
+     * Who the password e-mails come from, when it isn't mail.from: a closure that
+     * returns an Address (or null), called when each e-mail is sent.
+     *
+     * @param  Closure(): ?Address  $sender
+     */
+    public function mailFrom(Closure $sender): static
+    {
+        $this->mailSender = $sender;
+
+        return $this;
+    }
+
+    /**
+     * @internal
+     */
+    public function addMailSender(MailMessage $message): MailMessage
+    {
+        $sender = $this->mailSender !== null ? ($this->mailSender)() : null;
+
+        return $sender === null ? $message : $message->from($sender->address, $sender->name);
     }
 
     /**

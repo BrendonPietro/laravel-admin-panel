@@ -3,6 +3,7 @@
 namespace BrendonPietro\AdminPanel\Http\Controllers;
 
 use BrendonPietro\AdminPanel\Audit\AuditPresenter;
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Models\AuditLog;
 use Illuminate\Contracts\View\View;
 
@@ -18,6 +19,8 @@ class AuditPageController
 
     public function show(AuditLog $log, AuditPresenter $present): View
     {
+        abort_if(AccountSecurity::enabled() && ! AccountSecurity::isSuperAdmin() && in_array($log->event, AccountSecurity::EVENTS, true), 403);
+
         return view('admin-panel::pages.audit.show', [
             'log' => $log,
             'present' => $present,

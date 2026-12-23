@@ -24,6 +24,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static \BrendonPietro\AdminPanel\Dashboard\WidgetRegistry widgetRegistry()
  * @method static \Illuminate\Contracts\Auth\StatefulGuard guard()
  * @method static \Illuminate\Contracts\Auth\Authenticatable|null user()
+ * @method static \BrendonPietro\AdminPanel\AdminPanel mailFrom(\Closure $sender)
+ * @method static \Illuminate\Notifications\Messages\MailMessage addMailSender(\Illuminate\Notifications\Messages\MailMessage $message)
  * @method static string homeUrl()
  * @method static bool signsInWithUsername()
  * @method static bool emailIsOptional()
