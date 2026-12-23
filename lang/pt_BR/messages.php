@@ -545,4 +545,18 @@ return [
     'audit_property_rows' => 'Linhas',
     'audit_property_criteria' => 'Filtros',
     'spreadsheets_pruned' => 'Arquivos apagados: :imports importações e :exports exportações.',
+
+    // Gravação recusada porque o registro mudou (GuardsStaleRecords).
+    'stale_title' => 'Nada foi salvo: este registro mudou depois que você abriu a tela',
+    'stale_changed_by' => ':name alterou este registro :when.',
+    'stale_changed_by_you' => 'Você mesmo alterou este registro :when, em outra aba ou aparelho.',
+    'stale_deleted_by' => ':name excluiu este registro :when.',
+    'stale_deleted_by_you' => 'Você mesmo excluiu este registro :when, em outra aba ou aparelho.',
+    'stale_unknown' => 'O registro foi alterado, e o histórico não diz por quem.',
+    'stale_today' => 'hoje às :time',
+    'stale_on' => 'em :date às :time',
+    'stale_nothing_saved' => 'Nada foi salvo.',
+    'stale_kept' => 'O que você digitou continua na tela. Anote o que precisar e recarregue para refazer a alteração sobre a versão atual.',
+    'stale_reload' => 'Recarregar (descarta o que digitei)',
+    'stale_view' => 'Ver a versão atual em outra aba',
 ];
