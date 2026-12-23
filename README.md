@@ -108,6 +108,20 @@ Breadcrumb items are strings or `['label' => …, 'url' => …]` arrays; the las
 
 The brand name and logo shown in the sidebar come from `admin-panel.brand`. `brand.sign_in_logo` puts another logo on the sign-in screens, shown larger (up to 16 × 11 rem), with the brand name as its alternative text; without it, those screens show `brand.logo` or the name.
 
+The icons of the browser tab and of a phone's home screen come from `brand.app_icons` (URLs or paths in `public/`; what is left out gets no tag):
+
+```php
+'app_icons' => [
+    'favicon' => 'favicon.ico',
+    'png' => [16 => 'icons/icon-16.png', 32 => 'icons/icon-32.png'],
+    'apple_touch' => 'icons/apple-touch-icon.png',
+    'manifest' => 'icons/manifest.webmanifest', // lists the 192, 512 and maskable icons
+    'theme_color' => '#ffffff',
+],
+```
+
+The panel's screens include them by themselves; `<x-admin-panel::app-icons />` puts the same tags in the app's own pages.
+
 ## Authentication
 
 The panel signs users in with [Laravel Fortify](https://github.com/laravel/fortify) as the backend (password hashing and reset, rate limiting, TOTP two-factor authentication), on the panel's own screens:
