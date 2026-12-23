@@ -44,6 +44,10 @@ First stable release. Requires PHP 8.4 or 8.5 and Laravel 13.
 - Users, roles and permissions of its own on Laravel's Gates, with super admins, lockable profiles
   and deactivation instead of deletion.
 - `admin-panel:user` and `admin-panel:super-admin` commands.
+- Opt-in account security (`account_security.enabled`): password recovery by username
+  or e-mail, sent by the queue with single-use links; a new password signs out the other devices and
+  is told by e-mail; only super admins change someone else's password; a "Sign-ins and passwords"
+  screen; IP addresses kept without their last part. `AdminPanel::mailFrom()` sets the sender.
 
 #### Records of what was done, settings and data
 
