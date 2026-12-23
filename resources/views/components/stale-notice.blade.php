@@ -1,9 +1,11 @@
-{{-- A save refused because the record changed meanwhile (GuardsStaleRecords). --}}
+{{-- A save refused because the record changed meanwhile (GuardsStaleRecords or Forms\StaleForm). --}}
 @props([
     // The component's $staleNotice.
     'notice' => null,
     // Livewire action that fills the screen with what is saved now.
     'reload' => 'reloadRecord',
+    // A regular form instead: where opening it again drops what was typed.
+    'reloadUrl' => null,
     // Where the current version can be seen without leaving the screen.
     'viewUrl' => null,
 ])
@@ -25,8 +27,14 @@
                 <p>{{ $message }}</p>
             @endforeach
             <p>{{ __('admin-panel::messages.stale_kept') }}</p>
+            {{-- What this screen can't keep (chosen files, say). --}}
+            {{ $slot }}
             <div class="ap-stale__actions">
-                <x-admin-panel::button variant="outline" size="sm" wire:click="{{ $reload }}">{{ __('admin-panel::messages.stale_reload') }}</x-admin-panel::button>
+                @if ($reloadUrl === null)
+                    <x-admin-panel::button variant="outline" size="sm" wire:click="{{ $reload }}">{{ __('admin-panel::messages.stale_reload') }}</x-admin-panel::button>
+                @else
+                    <x-admin-panel::button variant="outline" size="sm" :href="$reloadUrl">{{ __('admin-panel::messages.stale_reload') }}</x-admin-panel::button>
+                @endif
                 @if ($viewUrl !== null)
                     <a href="{{ $viewUrl }}" target="_blank" rel="noopener">{{ __('admin-panel::messages.stale_view') }}</a>
                 @endif

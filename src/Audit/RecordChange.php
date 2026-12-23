@@ -52,6 +52,22 @@ final class RecordChange
     }
 
     /**
+     * The one to report among the changes of several records: one by someone
+     * else before the user's own, and then the latest.
+     *
+     * @param  non-empty-list<self>  $changes
+     */
+    public static function latestOf(array $changes): self
+    {
+        $me = self::currentUser();
+        $found = collect($changes)
+            ->filter(fn (self $change) => $change->log !== null)
+            ->sortByDesc(fn (self $change) => $change->log->id);
+
+        return $found->first(fn (self $change) => $me === null || $change->log->user_id !== $me) ?? $found->first() ?? $changes[0];
+    }
+
+    /**
      * "Ada Lovelace changed it today at 14:32.", or that someone did and
      * nothing says who (a command, or the audit log turned off).
      */

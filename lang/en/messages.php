@@ -549,9 +549,9 @@ return [
     // A save refused because the record changed (GuardsStaleRecords).
     'stale_title' => 'Nothing was saved: this record changed after you opened the screen',
     'stale_changed_by' => ':name changed this record :when.',
-    'stale_changed_by_you' => 'You changed this record yourself :when, in another tab or device.',
+    'stale_changed_by_you' => 'You changed this record :when, in another tab or device.',
     'stale_deleted_by' => ':name deleted this record :when.',
-    'stale_deleted_by_you' => 'You deleted this record yourself :when, in another tab or device.',
+    'stale_deleted_by_you' => 'You deleted this record :when, in another tab or device.',
     'stale_unknown' => "The record was changed, and the history doesn't say by whom.",
     'stale_today' => 'today at :time',
     'stale_on' => 'on :date at :time',

@@ -820,8 +820,40 @@ class ProductForm extends Component
 ```
 
 - `recordState()` returns only what the screen writes: a change to anything else doesn't block it.
+- When some saves write more than the record (the one that follows it too, say), name it in `partStates()`, say in `writtenParts()` which the save being made writes and give in `partRecords()` the other records whose audit entries say who changed it.
 - `saveUnlessStale()` checks again inside a transaction, after `hold`'s row lock, so two saves at the same moment don't both pass. `hold` must be the first read of the transaction.
 - A screen with several records (inline editing) can use `ShowsStaleNotice` with `RecordChange::mark()` and `RecordChange::since()`.
+
+A regular (not Livewire) form works the same way. The `edit` action opens the version **before** reading the record to fill the form, and the form carries it:
+
+```php
+$version = RecordVersion::open(fn () => $this->state($product->id));
+$product->refresh();
+```
+
+```blade
+<x-admin-panel::stale-notice :notice="session(\BrendonPietro\AdminPanel\Forms\StaleForm::NOTICE)" :reload-url="route('products.edit', $product)" />
+<form …>
+    <x-admin-panel::record-version :version="$version" />
+```
+
+The `update` action saves only over what that version is, and otherwise goes back with what was typed (chosen files can't be kept: say so in the notice's slot):
+
+```php
+$saved = RecordVersion::saveIfCurrent(
+    hold: fn () => Product::query()->lockForUpdate()->find($product->id),
+    asOpened: StaleForm::version($request)->matches(...),
+    state: fn () => $this->state($product->id),
+    save: fn () => $product->update($request->validated()),
+    record: $product,
+);
+
+if ($saved !== true) {
+    return redirect()->route('products.edit', $product)
+        ->withInput()
+        ->with(StaleForm::NOTICE, StaleForm::refuse($request, $product, gone: $saved === null));
+}
+```
 
 ## Tables
 

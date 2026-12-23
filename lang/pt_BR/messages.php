@@ -549,9 +549,9 @@ return [
     // Gravação recusada porque o registro mudou (GuardsStaleRecords).
     'stale_title' => 'Nada foi salvo: este registro mudou depois que você abriu a tela',
     'stale_changed_by' => ':name alterou este registro :when.',
-    'stale_changed_by_you' => 'Você mesmo alterou este registro :when, em outra aba ou aparelho.',
+    'stale_changed_by_you' => 'Você alterou este registro :when, em outra aba ou aparelho.',
     'stale_deleted_by' => ':name excluiu este registro :when.',
-    'stale_deleted_by_you' => 'Você mesmo excluiu este registro :when, em outra aba ou aparelho.',
+    'stale_deleted_by_you' => 'Você excluiu este registro :when, em outra aba ou aparelho.',
     'stale_unknown' => 'O registro foi alterado, e o histórico não diz por quem.',
     'stale_today' => 'hoje às :time',
     'stale_on' => 'em :date às :time',

@@ -2,11 +2,10 @@
 
 namespace BrendonPietro\AdminPanel\Livewire\Concerns;
 
-use BrendonPietro\AdminPanel\Audit\Auditor;
 use BrendonPietro\AdminPanel\Audit\RecordChange;
+use BrendonPietro\AdminPanel\Audit\RecordVersion;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -55,6 +54,11 @@ use Livewire\Component;
  *
  * and, in the view: <x-admin-panel::stale-notice :notice="$staleNotice" />
  *
+ * A screen where some saves write more than others (the record alone, or the
+ * record and the ones that follow it) names that in partStates() and says in
+ * writtenParts() which the save being made writes: a change to a part the save
+ * does not write doesn't block it.
+ *
  * @mixin Component
  */
 trait GuardsStaleRecords
@@ -68,6 +72,10 @@ trait GuardsStaleRecords
     /** The last audit entry there was then. */
     #[Locked]
     public int $openedAtEntry = 0;
+
+    /** @var array<string, string> the same hash, of each of partStates() */
+    #[Locked]
+    public array $openedParts = [];
 
     /**
      * What the record holds now, as this screen writes it (columns and child
@@ -86,13 +94,46 @@ trait GuardsStaleRecords
     abstract protected function guardedRecord(): array;
 
     /**
+     * What only some saves write, by name.
+     *
+     * @return array<string, array<array-key, mixed>|null>
+     */
+    protected function partStates(): array
+    {
+        return [];
+    }
+
+    /**
+     * Which of partStates() the save being made writes.
+     *
+     * @return list<string>
+     */
+    protected function writtenParts(): array
+    {
+        return [];
+    }
+
+    /**
+     * Other records whose changes show in those parts, to say who made them.
+     *
+     * @return list<Model>
+     */
+    protected function partRecords(): array
+    {
+        return [];
+    }
+
+    /**
      * Remembers what is saved now. Call before reading the record to fill the
      * screen: a change in between is then reported, not missed.
      */
     protected function openRecord(): void
     {
-        $this->openedAtEntry = RecordChange::mark();
-        $this->openedState = self::stateHash($this->recordState());
+        $version = RecordVersion::open(fn () => $this->recordState());
+
+        $this->openedAtEntry = $version->entry;
+        $this->openedState = $version->hash;
+        $this->openedParts = array_map(RecordVersion::hash(...), $this->partStates());
         $this->staleNotice = null;
     }
 
@@ -105,7 +146,7 @@ trait GuardsStaleRecords
     {
         $state = $this->recordState();
 
-        if ($state !== null && self::stateHash($state) === $this->openedState) {
+        if ($state !== null && $this->isAsOpened($state)) {
             return false;
         }
 
@@ -115,71 +156,55 @@ trait GuardsStaleRecords
     }
 
     /**
-     * Runs $save in a transaction that first holds the record and checks it,
-     * so that two saves at once don't both pass. $hold must be a locking read
-     * (lockForUpdate) and nothing may be read before it in the transaction:
-     * MySQL would keep showing what was there at that first read.
-     *
-     * A change the save made without an audit entry of its own (a photo, say)
-     * gets one, so the next screen can say who made it.
+     * Saves unless the record changed, holding it with $hold: see
+     * RecordVersion::saveIfCurrent().
      *
      * @return bool false when the save was refused
      */
     protected function saveUnlessStale(Closure $hold, Closure $save): bool
     {
-        $gone = false;
-
-        $saved = DB::transaction(function () use ($hold, $save, &$gone): bool {
-            $hold();
-            $state = $this->recordState();
-
-            if ($state === null || self::stateHash($state) !== $this->openedState) {
-                $gone = $state === null;
-
-                return false;
-            }
-
-            $mark = RecordChange::mark();
-            $save();
-            $this->auditUnrecordedChange($mark);
-
-            return true;
-        });
-
-        if (! $saved) {
-            $this->refuseStaleRecord($gone);
-        }
-
-        return $saved;
-    }
-
-    private function auditUnrecordedChange(int $mark): void
-    {
         [$record, $label] = $this->guardedRecord();
 
-        if (! $record instanceof Model || RecordChange::since($mark, $record, $label)->log !== null) {
-            return;
+        $saved = RecordVersion::saveIfCurrent($hold, $this->isAsOpened(...), fn () => $this->recordState(), $save, $record, $label);
+
+        if ($saved !== true) {
+            $this->refuseStaleRecord($saved === null);
         }
 
-        $state = $this->recordState();
+        return $saved === true;
+    }
 
-        if ($state !== null && self::stateHash($state) !== $this->openedState) {
-            app(Auditor::class)->record('updated', $record->newQuery()->findOrFail($record->getKey()));
+    /**
+     * @param  array<array-key, mixed>  $state  what recordState() gives now
+     */
+    private function isAsOpened(array $state): bool
+    {
+        if (! (new RecordVersion($this->openedState, $this->openedAtEntry))->matches($state)) {
+            return false;
         }
+
+        $written = $this->writtenParts();
+        $parts = $written === [] ? [] : $this->partStates();
+
+        foreach ($written as $name) {
+            if (RecordVersion::hash($parts[$name] ?? null) !== ($this->openedParts[$name] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function refuseStaleRecord(bool $gone): void
     {
-        [$record, $label] = $this->guardedRecord();
+        $subjects = [$this->guardedRecord()];
 
-        $this->showStaleNotice([RecordChange::since($this->openedAtEntry, $record, $label)->sentence()], $gone);
-    }
+        foreach ($this->writtenParts() === [] ? [] : $this->partRecords() as $record) {
+            $subjects[] = [$record, null];
+        }
 
-    /**
-     * @param  array<array-key, mixed>|null  $state
-     */
-    private static function stateHash(?array $state): string
-    {
-        return hash('sha256', (string) json_encode($state));
+        $change = RecordChange::latestOf(array_map(fn (array $subject) => RecordChange::since($this->openedAtEntry, ...$subject), $subjects));
+
+        $this->showStaleNotice([$change->sentence()], $gone);
     }
 }

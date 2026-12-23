@@ -3,13 +3,18 @@
 namespace BrendonPietro\AdminPanel\Tests\Feature;
 
 use BrendonPietro\AdminPanel\Audit\Auditor;
+use BrendonPietro\AdminPanel\Audit\RecordVersion;
+use BrendonPietro\AdminPanel\Forms\StaleForm;
 use BrendonPietro\AdminPanel\Models\AuditLog;
 use BrendonPietro\AdminPanel\Tests\Audit\CreatesInvoices;
 use BrendonPietro\AdminPanel\Tests\Audit\Invoice;
 use BrendonPietro\AdminPanel\Tests\Auth\User;
 use BrendonPietro\AdminPanel\Tests\Livewire\InvoiceForm;
 use BrendonPietro\AdminPanel\Tests\TestCase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -76,7 +81,7 @@ class StaleRecordTest extends TestCase
         $this->travel(2)->days();
 
         $first->set('total', 300)->call('save')
-            ->assertSee('You changed this record yourself on 03/10/2026 at 14:32, in another tab or device.');
+            ->assertSee('You changed this record on 03/10/2026 at 14:32, in another tab or device.');
     }
 
     public function test_a_save_without_its_own_audit_entry_gets_one(): void
@@ -116,6 +121,110 @@ class StaleRecordTest extends TestCase
         });
 
         $this->assertNull(Invoice::query()->find($this->invoice->id));
+    }
+
+    public function test_a_change_to_a_part_blocks_only_the_saves_that_write_it(): void
+    {
+        $next = Invoice::create(['number' => '2', 'total' => 100]);
+        $alone = $this->opened($this->grace);
+        $both = $this->opened($this->grace)->set('andNext', true);
+
+        $this->actingAs($this->ada);
+        $next->update(['total' => 150]);
+
+        $this->actingAs($this->grace);
+        $both->set('total', 300)->call('save')
+            ->assertSee('Ada Lovelace changed this record today at 14:32.');
+        $this->assertSame([100, 150], [(int) $this->invoice->fresh()->total, (int) $next->fresh()->total]);
+
+        $alone->set('total', 200)->call('save')->assertSet('staleNotice', null);
+        $this->assertSame(200, (int) $this->invoice->fresh()->total);
+    }
+
+    public function test_a_regular_form_goes_back_with_what_was_typed_and_who_changed_it(): void
+    {
+        $this->editRoutes();
+
+        $version = $this->versionOn($this->get('forms/invoices/'.$this->invoice->id)->assertOk()->getContent());
+        $this->actingAs($this->grace);
+        $this->invoice->update(['total' => 200]);
+        $this->actingAs($this->ada);
+
+        // Twice: going back doesn't take the newer version.
+        foreach ([1, 2] as $attempt) {
+            $page = $this->followingRedirects()
+                ->put('forms/invoices/'.$this->invoice->id, [...$version, 'total' => 300])
+                ->assertOk()
+                ->assertSee('Nothing was saved')
+                ->assertSee('Grace Hopper changed this record today at 14:32.')
+                ->assertSee('kept by hand')
+                ->assertSee('href="/forms/invoices/'.$this->invoice->id.'"', false)
+                ->assertSee('value="300"', false)
+                ->getContent();
+
+            $this->assertSame($version, $this->versionOn($page), "attempt {$attempt}");
+        }
+
+        $this->assertSame(200, (int) $this->invoice->fresh()->total);
+
+        $opened = $this->versionOn($this->get('forms/invoices/'.$this->invoice->id)->getContent());
+        $this->followingRedirects()->put('forms/invoices/'.$this->invoice->id, [...$opened, 'total' => 300])->assertSee('saved');
+        $this->assertSame(300, (int) $this->invoice->fresh()->total);
+    }
+
+    public function test_a_regular_form_sent_without_its_version_saves_nothing(): void
+    {
+        $this->editRoutes();
+
+        $this->put('forms/invoices/'.$this->invoice->id, ['total' => 300])->assertRedirect();
+
+        $this->assertSame(100, (int) $this->invoice->fresh()->total);
+    }
+
+    /**
+     * An edit form and its update, as a controller would have them.
+     */
+    private function editRoutes(): void
+    {
+        $state = fn (int $id) => fn () => Invoice::query()->find($id)?->only(['number', 'total']);
+
+        Route::middleware('web')->get('forms/invoices/{id}', fn (int $id) => Blade::render(
+            <<<'BLADE'
+                <x-admin-panel::stale-notice :notice="session('admin-panel.stale')" :reload-url="'/forms/invoices/'.$id">
+                    <p>kept by hand</p>
+                </x-admin-panel::stale-notice>
+                <form>
+                    <x-admin-panel::record-version :version="$version" />
+                    <input name="total" value="{{ old('total', $total) }}">
+                </form>
+                BLADE,
+            ['version' => RecordVersion::open($state($id)), 'id' => $id, 'total' => (int) Invoice::query()->findOrFail($id)->total],
+        ));
+
+        Route::middleware('web')->put('forms/invoices/{id}', function (Request $request, int $id) use ($state) {
+            $invoice = Invoice::query()->findOrFail($id);
+            $saved = RecordVersion::saveIfCurrent(
+                fn () => Invoice::query()->lockForUpdate()->find($id),
+                StaleForm::version($request)->matches(...),
+                $state($id),
+                fn () => $invoice->update(['total' => $request->integer('total')]),
+                $invoice,
+            );
+
+            return $saved === true
+                ? 'saved'
+                : redirect('forms/invoices/'.$id)->withInput()->with(StaleForm::NOTICE, StaleForm::refuse($request, $invoice, $saved === null));
+        });
+    }
+
+    /**
+     * @return array<string, string> the hidden fields of the form in a page
+     */
+    private function versionOn(string $page): array
+    {
+        preg_match_all('/name="(_record_\w+)" value="([^"]*)"/', $page, $fields);
+
+        return array_combine($fields[1], $fields[2]);
     }
 
     private function opened(User $user): Testable
