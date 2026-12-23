@@ -545,4 +545,18 @@ return [
     'audit_property_rows' => 'Rows',
     'audit_property_criteria' => 'Filters',
     'spreadsheets_pruned' => 'Deleted the files of :imports imports and :exports exports.',
+
+    // A save refused because the record changed (GuardsStaleRecords).
+    'stale_title' => 'Nothing was saved: this record changed after you opened the screen',
+    'stale_changed_by' => ':name changed this record :when.',
+    'stale_changed_by_you' => 'You changed this record :when, in another tab or device.',
+    'stale_deleted_by' => ':name deleted this record :when.',
+    'stale_deleted_by_you' => 'You deleted this record :when, in another tab or device.',
+    'stale_unknown' => "The record was changed, and the history doesn't say by whom.",
+    'stale_today' => 'today at :time',
+    'stale_on' => 'on :date at :time',
+    'stale_nothing_saved' => 'Nothing was saved.',
+    'stale_kept' => 'What you typed is still on the screen. Note what you need and reload to make the change on the current version.',
+    'stale_reload' => 'Reload (drops what I typed)',
+    'stale_view' => 'See the current version in another tab',
 ];

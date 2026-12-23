@@ -766,6 +766,95 @@ class ProductForm extends Component
 - Only uploads and the image actions change the property and the removed ids; the browser can't set them.
 - Temporary files follow Livewire's rules: they live in `livewire-tmp` on the disk set by `livewire.temporary_file_upload.disk`, files older than 24 hours are deleted on the next upload (local disks), and S3 needs a lifecycle rule (`php artisan livewire:configure-s3-upload-cleanup`). Removing a new image deletes its temporary file at once, and `resetImages()` deletes the ones still there after saving. Livewire's own upload limit (`livewire.temporary_file_upload.rules`, 12 MB by default) must be at least `maxSize`.
 
+#### Not saving over someone else's change
+
+`GuardsStaleRecords` refuses a save when the record changed after the screen was opened: the screen says who changed it and when (from the audit log), keeps what was typed and offers to reload. The component says what it writes and how the audit log knows the record:
+
+```php
+use BrendonPietro\AdminPanel\Livewire\Concerns\GuardsStaleRecords;
+
+class ProductForm extends Component
+{
+    use GuardsStaleRecords;
+
+    public function mount(int $productId): void
+    {
+        $this->productId = $productId;
+        $this->openRecord(); // before reading the record to fill the form
+        $this->name = Product::query()->findOrFail($productId)->name;
+    }
+
+    public function save(): void
+    {
+        if ($this->refusesStaleRecord()) { // before validating
+            return;
+        }
+
+        $this->validate([...]);
+
+        $saved = $this->saveUnlessStale(
+            hold: fn () => Product::query()->lockForUpdate()->find($this->productId),
+            save: fn () => ...,
+        );
+    }
+
+    public function reloadRecord(): void
+    {
+        $this->redirectRoute('products.edit', $this->productId);
+    }
+
+    protected function recordState(): ?array // null when the record is gone
+    {
+        return Product::query()->find($this->productId)?->only('name');
+    }
+
+    protected function guardedRecord(): array // [model, null], or [type, audit label]
+    {
+        return [(new Product)->forceFill(['id' => $this->productId]), null];
+    }
+}
+```
+
+```blade
+<x-admin-panel::stale-notice :notice="$staleNotice" :view-url="route('products.show', $productId)" />
+```
+
+- `recordState()` returns only what the screen writes: a change to anything else doesn't block it.
+- When some saves write more than the record (the one that follows it too, say), name it in `partStates()`, say in `writtenParts()` which the save being made writes and give in `partRecords()` the other records whose audit entries say who changed it.
+- `saveUnlessStale()` checks again inside a transaction, after `hold`'s row lock, so two saves at the same moment don't both pass. `hold` must be the first read of the transaction.
+- A screen with several records (inline editing) can use `ShowsStaleNotice` with `RecordChange::mark()` and `RecordChange::since()`.
+
+A regular (not Livewire) form works the same way. The `edit` action opens the version **before** reading the record to fill the form, and the form carries it:
+
+```php
+$version = RecordVersion::open(fn () => $this->state($product->id));
+$product->refresh();
+```
+
+```blade
+<x-admin-panel::stale-notice :notice="session(\BrendonPietro\AdminPanel\Forms\StaleForm::NOTICE)" :reload-url="route('products.edit', $product)" />
+<form …>
+    <x-admin-panel::record-version :version="$version" />
+```
+
+The `update` action saves only over what that version is, and otherwise goes back with what was typed (chosen files can't be kept: say so in the notice's slot):
+
+```php
+$saved = RecordVersion::saveIfCurrent(
+    hold: fn () => Product::query()->lockForUpdate()->find($product->id),
+    asOpened: StaleForm::version($request)->matches(...),
+    state: fn () => $this->state($product->id),
+    save: fn () => $product->update($request->validated()),
+    record: $product,
+);
+
+if ($saved !== true) {
+    return redirect()->route('products.edit', $product)
+        ->withInput()
+        ->with(StaleForm::NOTICE, StaleForm::refuse($request, $product, gone: $saved === null));
+}
+```
+
 ## Tables
 
 A Livewire data table with search, filters, sorting, pagination, row and bulk actions, and columns the user can show or hide. Extend `TableComponent` and declare the query, columns, filters and actions:

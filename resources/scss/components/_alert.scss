@@ -40,3 +40,20 @@
     margin: 0;
     text-align: center;
 }
+
+// A save refused because the record changed (x-admin-panel::stale-notice).
+.ap-stale__body {
+    min-width: 0;
+
+    > p {
+        margin: f.space('1') 0 0;
+    }
+}
+
+.ap-stale__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: f.space('3');
+    margin-block-start: f.space('2');
+}
