@@ -80,6 +80,20 @@ class AuditPresenter
     }
 
     /**
+     * How or why, in one line (the "Sign-ins and passwords" screen).
+     */
+    public function securityDetail(AuditLog $log): string
+    {
+        $known = array_flip(['reason', 'via', 'outcome']);
+
+        // What was typed to sign in, in entries from before the mode was turned on, is left out.
+        return implode(' · ', array_column($this->properties(new AuditLog([
+            'auditable_type' => $log->auditable_type,
+            'properties' => array_intersect_key($log->properties ?? [], $known),
+        ])), 'value'));
+    }
+
+    /**
      * @return list<array{label: string, value: string}>
      */
     public function properties(AuditLog $log): array
@@ -89,11 +103,11 @@ class AuditPresenter
         foreach ($log->properties ?? [] as $key => $value) {
             $key = (string) $key;
             $labelKey = 'admin-panel::messages.audit_property_'.$key;
-            $reasonKey = 'admin-panel::messages.audit_reason_'.(is_scalar($value) ? $value : '');
+            $reasonKey = 'admin-panel::messages.audit_'.$key.'_'.(is_scalar($value) ? $value : '');
 
             $rows[] = [
                 'label' => __($labelKey) !== $labelKey ? (string) __($labelKey) : $this->fieldLabel($log, $key),
-                'value' => $key === 'reason' && __($reasonKey) !== $reasonKey ? (string) __($reasonKey) : $this->format($log, $key, $value),
+                'value' => in_array($key, ['reason', 'via', 'outcome'], true) && __($reasonKey) !== $reasonKey ? (string) __($reasonKey) : $this->format($log, $key, $value),
             ];
         }
 

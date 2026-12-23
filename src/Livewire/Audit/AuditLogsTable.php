@@ -3,6 +3,7 @@
 namespace BrendonPietro\AdminPanel\Livewire\Audit;
 
 use BrendonPietro\AdminPanel\Audit\AuditPresenter;
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Models\AuditLog;
 use BrendonPietro\AdminPanel\Tables\Action;
 use BrendonPietro\AdminPanel\Tables\Column;
@@ -23,7 +24,11 @@ class AuditLogsTable extends TableComponent
 
     protected function query(): Builder
     {
-        return AuditLog::query();
+        // In the "account security" mode these are for super admins, who also have a screen of their own.
+        return AuditLog::query()->when(
+            AccountSecurity::enabled() && ! AccountSecurity::isSuperAdmin(),
+            fn (Builder $query) => $query->whereNotIn('event', AccountSecurity::EVENTS),
+        );
     }
 
     protected function columns(): array
@@ -54,17 +59,17 @@ class AuditLogsTable extends TableComponent
             AuditLog::ACTOR_GUEST => __('admin-panel::messages.audit_actor_guest'),
         ];
 
-        AuditLog::query()->whereNotNull('user_id')->select(['user_id', 'user_name'])->distinct()->orderBy('user_name')->get()
+        $this->query()->whereNotNull('user_id')->select(['user_id', 'user_name'])->distinct()->orderBy('user_name')->get()
             ->each(function (AuditLog $log) use (&$actors) {
                 $actors['user:'.$log->user_id] = $log->user_name ?? '#'.$log->user_id;
             });
 
-        $types = AuditLog::query()->whereNotNull('auditable_type')->distinct()->pluck('auditable_type')
+        $types = $this->query()->whereNotNull('auditable_type')->distinct()->pluck('auditable_type')
             ->mapWithKeys(fn (string $type) => [$type => $present->typeLabelFor($type)])
             ->sort()
             ->all();
 
-        $events = AuditLog::query()->distinct()->pluck('event')
+        $events = $this->query()->distinct()->pluck('event')
             ->mapWithKeys(fn (string $event) => [$event => $present->event(new AuditLog(['event' => $event]))])
             ->sort()
             ->all();
@@ -93,9 +98,9 @@ class AuditLogsTable extends TableComponent
     protected function eventColor(string $event): string
     {
         return match ($event) {
-            'created', 'restored', 'login', 'user_activated', 'two_factor_enabled' => 'success',
-            'deleted', 'login_failed', 'user_deactivated', 'two_factor_disabled' => 'danger',
-            'updated', 'settings_updated', 'password_changed', 'two_factor_recovery_codes_generated' => 'info',
+            'created', 'restored', 'login', 'user_activated', 'two_factor_enabled', 'recovery_sent' => 'success',
+            'deleted', 'login_failed', 'user_deactivated', 'two_factor_disabled', 'login_locked', 'recovery_failed', 'recovery_link_invalid', 'password_notice_failed' => 'danger',
+            'updated', 'settings_updated', 'password_changed', 'two_factor_recovery_codes_generated', 'recovery_requested' => 'info',
             default => 'secondary',
         };
     }

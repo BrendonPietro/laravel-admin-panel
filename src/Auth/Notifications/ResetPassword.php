@@ -2,6 +2,9 @@
 
 namespace BrendonPietro\AdminPanel\Auth\Notifications;
 
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
+use BrendonPietro\AdminPanel\Auth\Recovery\RecoveryLink;
+use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -10,7 +13,7 @@ use Illuminate\Notifications\Notification;
  */
 class ResetPassword extends Notification
 {
-    public function __construct(public string $token) {}
+    public function __construct(#[\SensitiveParameter] public string $token) {}
 
     /**
      * @return list<string>
@@ -30,13 +33,19 @@ class ResetPassword extends Notification
             'minutes' => (int) config("auth.passwords.{$broker}.expire", 60),
         ];
 
-        return (new MailMessage)
+        $message = (new MailMessage)
             ->subject(__('admin-panel::messages.auth_reset_mail_subject', ['app' => config('admin-panel.brand.name')]))
             ->view(['admin-panel::mail.reset-password', 'admin-panel::mail.reset-password-text'], $data);
+
+        return AdminPanel::addMailSender($message);
     }
 
     public function resetUrl(mixed $notifiable): string
     {
+        if (AccountSecurity::enabled()) {
+            return RecoveryLink::url($this->token, $notifiable);
+        }
+
         return route('admin-panel.password.reset', [
             'token' => $this->token,
             'email' => $notifiable->getEmailForPasswordReset(),

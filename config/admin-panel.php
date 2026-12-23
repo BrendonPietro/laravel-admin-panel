@@ -63,6 +63,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Account security
+    |--------------------------------------------------------------------------
+    |
+    | Off by default. When `enabled`: the recovery link is asked for with the
+    | username or the e-mail and sent by the queue (`queue_connection` and
+    | `queue`, null = the app's default), at most `links_per_hour` for each
+    | account; a new password signs out every other device and is told by
+    | e-mail; only super admins change someone else's password; and they get
+    | the "Sign-ins and passwords" screen. Its entries are deleted after
+    | `retention_days` by `admin-panel:audit-prune` (null: only with the rest
+    | of the audit log). `anonymize_ip` keeps IP addresses without their
+    | last part. See the README.
+    |
+    */
+
+    'account_security' => [
+        'enabled' => env('ADMIN_PANEL_ACCOUNT_SECURITY', false),
+        'queue_connection' => null,
+        'queue' => null,
+        'links_per_hour' => 3,
+        'retention_days' => 180,
+        'anonymize_ip' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Users, roles and permissions
     |--------------------------------------------------------------------------
     |

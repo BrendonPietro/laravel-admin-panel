@@ -3,6 +3,7 @@
 namespace BrendonPietro\AdminPanel\Audit;
 
 use BackedEnum;
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Models\AuditLog;
 use Closure;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use JsonSerializable;
 use Livewire\Livewire;
 use Stringable;
+use Symfony\Component\HttpFoundation\IpUtils;
 use UnitEnum;
 
 /**
@@ -58,6 +60,7 @@ class Auditor
      * @param  Authenticatable|null  $actor  Who did it; default: the signed-in panel user.
      * @param  string|null  $type  The record type when there is no model (e.g. settings).
      * @param  string|null  $label  The record title; default: from the model.
+     * @param  array<string, mixed>  $origin  Where it came from, when that isn't the current request (a queued job).
      */
     public function record(
         string $event,
@@ -68,6 +71,7 @@ class Auditor
         ?Authenticatable $actor = null,
         ?string $type = null,
         ?string $label = null,
+        array $origin = [],
     ): ?AuditLog {
         if (! $this->enabled()) {
             return null;
@@ -76,12 +80,12 @@ class Auditor
         $actor ??= AdminPanel::user();
         $request = $this->request();
 
-        return AuditLog::query()->create([
+        $entry = [
             'event' => $event,
             'auditable_type' => $type ?? $subject?->getMorphClass(),
             'auditable_id' => $subject?->getKey() === null ? null : (string) $subject->getKey(),
             'auditable_label' => $label ?? ($subject ? $this->registry->describe($subject) : null),
-            'actor_type' => $actor ? AuditLog::ACTOR_USER : ($request ? AuditLog::ACTOR_GUEST : AuditLog::ACTOR_SYSTEM),
+            'actor_type' => $actor ? AuditLog::ACTOR_USER : ($request || $origin !== [] ? AuditLog::ACTOR_GUEST : AuditLog::ACTOR_SYSTEM),
             'user_id' => $actor ? (string) $actor->getAuthIdentifier() : null,
             'user_name' => $actor ? $this->actorName($actor) : null,
             'old_values' => $old === [] ? null : $this->normalize($old),
@@ -91,7 +95,15 @@ class Auditor
             'user_agent' => $request ? mb_substr((string) $request->userAgent(), 0, 1000) : null,
             'url' => $request ? $this->url($request) : null,
             'created_at' => now(),
-        ]);
+            ...$origin,
+        ];
+
+        // "Where from", without the exact address.
+        if ($entry['ip_address'] !== null && AccountSecurity::enabled() && config('admin-panel.account_security.anonymize_ip', true)) {
+            $entry['ip_address'] = IpUtils::anonymize($entry['ip_address']);
+        }
+
+        return AuditLog::query()->create($entry);
     }
 
     /**

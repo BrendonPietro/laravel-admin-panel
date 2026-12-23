@@ -2,9 +2,11 @@
 
 namespace BrendonPietro\AdminPanel\Http\Middleware;
 
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Middleware\Authenticate as Middleware;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\MessageBag;
@@ -24,19 +26,33 @@ class Authenticate extends Middleware
         // parent::authenticate() made the matching guard the default one.
         $guard = $this->auth->guard();
 
-        if (AdminPanel::isActive($guard->user())) {
-            return;
+        if (! AdminPanel::isActive($guard->user())) {
+            $this->signOut($request, $guards, 'admin-panel::messages.auth_inactive');
         }
 
+        if (AccountSecurity::enabled() && $request->hasSession()
+            && ! app(AccountSecurity::class)->sessionIsCurrent($request->session(), $guard->user())) {
+            $this->signOut($request, $guards, 'admin-panel::messages.auth_password_was_changed');
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $guards
+     */
+    protected function signOut(Request $request, array $guards, string $message): never
+    {
+        $guard = $this->auth->guard();
+
         if ($guard instanceof StatefulGuard) {
-            $guard->logout();
+            // The other one gives the user a new "remember me" token, which signs out every device.
+            $guard instanceof SessionGuard && AccountSecurity::enabled() ? $guard->logoutCurrentDevice() : $guard->logout();
         }
 
         if ($request->hasSession()) {
             $request->session()->invalidate();
             $request->session()->regenerateToken();
             $request->session()->flash('errors', (new ViewErrorBag)->put('default', new MessageBag([
-                Fortify::username() => [__('admin-panel::messages.auth_inactive')],
+                Fortify::username() => [__($message)],
             ])));
         }
 

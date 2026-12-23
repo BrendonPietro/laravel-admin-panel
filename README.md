@@ -179,9 +179,29 @@ php artisan vendor:publish --tag=admin-panel-optional-email-migration
 php artisan migrate
 ```
 
-Someone without an e-mail can't reset a forgotten password: a user who may edit them sets a new one on the users screen. Code of the app that uses `$user->email` must expect `null`, and so must going back to the e-mail login: give everyone an e-mail first.
+Someone without an e-mail can't reset a forgotten password: a user who may edit them (a super admin, with [account security](#account-security)) sets a new one on the users screen. Code of the app that uses `$user->email` must expect `null`, and so must going back to the e-mail login: give everyone an e-mail first.
 
 Apps that published the package's views need to publish the sign-in, user and profile ones again to get the new field.
+
+### Account security
+
+Off by default. `'account_security' => ['enabled' => true]` (or `ADMIN_PANEL_ACCOUNT_SECURITY=true`) changes how passwords are recovered and changed:
+
+- **Forgot password** takes the e-mail or, in the "username" mode, the username too. The answer is always the same, whether or not the account exists, is active or has an e-mail, and everything that depends on it runs in the queue. Without a queue (`sync`) it runs after the answer is sent.
+- **The link** is built on `app.url`, never on the request's `Host`. Its token comes after the `#`, so it is in no server log and no `Referer`; only its hash is saved. It works once, for `auth.passwords.*.expire` minutes, and ends when a new one is asked for or the password or e-mail changes. Opening it needs JavaScript.
+- **Limits**: 5 requests a minute and 20 an hour from an IP address, and `links_per_hour` (3) for each account, one a minute.
+- **A new password** signs out every other device, "remember me" included, keeps the two-factor authentication on and is told by e-mail. Recovering it doesn't sign in.
+- **Only super admins change someone else's password**, on the user's page and giving their own, or send the recovery link from there. Whoever has `users.update` no longer sees a password field, nor changes the e-mail of others, which is where the link goes. Everyone changes their own on "My profile".
+- **"Sign-ins and passwords"**, in the "Access" menu, only for super admins: sign-ins, wrong attempts, locks, recovery requests, e-mails sent or failed, links refused and password changes (by whom and how), filtered by person, event and period. These entries also leave the audit screen of who isn't a super admin. What was typed to sign in or recover is never saved, because people type their password there by mistake.
+- **IP addresses** in the audit log lose their last part (`anonymize_ip`), and these entries are deleted after `retention_days` (180) by `admin-panel:audit-prune`, or by `admin-panel:audit-prune --security` alone.
+
+Run a queue worker for `account_security.queue` and set up a mail server: in production, the `log` and `array` mailers are refused, since they would keep the link. Another sender than `mail.from`, in both modes:
+
+```php
+AdminPanel::mailFrom(fn () => new Address(settings('mail.address'), settings('mail.name')));
+```
+
+People already signed in stay signed in when the mode is turned on. Links sent before it stop working: ask for a new one.
 
 ### Protected routes
 

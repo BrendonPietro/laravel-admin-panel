@@ -2,6 +2,8 @@
 
 namespace BrendonPietro\AdminPanel\Livewire\Profile;
 
+use BrendonPietro\AdminPanel\Auth\AccountSecurity;
+use BrendonPietro\AdminPanel\Auth\Jobs\SendPasswordChangedNotice;
 use BrendonPietro\AdminPanel\Livewire\Concerns\InteractsWithFeedback;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Hash;
@@ -40,7 +42,14 @@ class UpdatePassword extends Component
             return;
         }
 
-        $user->forceFill(['password' => Hash::make($this->password)])->save();
+        $security = app(AccountSecurity::class);
+        $security->changing(AccountSecurity::VIA_PROFILE, fn () => $user->forceFill(['password' => Hash::make($this->password)])->save());
+
+        if (AccountSecurity::enabled()) {
+            // Every other device signs out.
+            $security->keepSession(session()->driver(), $user);
+            AccountSecurity::dispatch(new SendPasswordChangedNotice($user));
+        }
 
         $this->reset('current_password', 'password', 'password_confirmation');
         $this->toast('success', __('admin-panel::messages.profile_password_saved'));
