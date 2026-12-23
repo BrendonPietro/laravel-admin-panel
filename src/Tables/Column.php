@@ -47,6 +47,8 @@ final class Column
 
     private string $align = 'start';
 
+    private bool $wraps = true;
+
     private string $type = 'text';
 
     /** @var array<string, mixed> */
@@ -262,9 +264,24 @@ final class Column
         return $this->toggleable && $this->hiddenByDefault;
     }
 
+    /**
+     * Keeps the value on one line (codes, numbers of documents).
+     */
+    public function nowrap(): self
+    {
+        $this->wraps = false;
+
+        return $this;
+    }
+
     public function align(): string
     {
         return $this->align;
+    }
+
+    public function cellClass(): string
+    {
+        return 'ap-table__cell--'.$this->align.($this->wraps ? '' : ' ap-table__cell--nowrap');
     }
 
     public function type(): string

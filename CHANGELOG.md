@@ -14,3 +14,10 @@ package only ships in a new major version.
   sidebar's `brand.logo`.
 - `admin-panel.brand.app_icons`: favicon, PNG icons, Apple touch icon, web app manifest and theme
   color in the head of every panel screen, also available as `<x-admin-panel::app-icons />`.
+- Tables can keep their filters in sight (`$filtersInSight`), with `Filter::primary()` for phones and a
+  "Clear filters" button.
+- `DateRangeFilter::shortcuts()`: today, this week and this month.
+- `SearchSelectFilter`: a filter searched on the server, without sending the whole list; the
+  `<x-admin-panel::select>` takes `remote-search` in Livewire forms.
+- `TableComponent::searchPlaceholder()` and `defaultSortLabel()`.
+- `Column::nowrap()`.

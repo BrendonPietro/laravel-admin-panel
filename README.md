@@ -987,9 +987,30 @@ class ProductsTable extends TableComponent
 </x-admin-panel::layout>
 ```
 
-**Columns.** `name` is an attribute or a dotted relation path (`category.name`). Types: text (default), `money()` (cents, with the configured currency symbol), `weight()` (grams, `kg` or `g`), `number($decimals)`, `boolean()`, `date()` / `dateTime()` (formats from the translations, or pass one), and `badge($colors, $labels)`; backed enums show their `label()` and `color()` methods when they have them. `format(fn ($value, $record) => …)` returns text (escaped) or an `HtmlString`; `view('…')` renders a Blade view with `$record` and `$value`; `value(fn ($record) => …)` computes the value. `searchable()` and `sortable()` accept a closure for computed columns (`fn (Builder $query, string $term)` / `fn (Builder $query, string $direction)`); relation columns need one to be sorted. Columns can be hidden by the user unless `toggleable(false)`; `hiddenByDefault()` starts them hidden. The user's choice is kept in the session.
+**Columns.** `name` is an attribute or a dotted relation path (`category.name`). Types: text (default), `money()` (cents, with the configured currency symbol), `weight()` (grams, `kg` or `g`), `number($decimals)`, `boolean()`, `date()` / `dateTime()` (formats from the translations, or pass one), and `badge($colors, $labels)`; backed enums show their `label()` and `color()` methods when they have them. `format(fn ($value, $record) => …)` returns text (escaped) or an `HtmlString`; `view('…')` renders a Blade view with `$record` and `$value`; `value(fn ($record) => …)` computes the value. `nowrap()` keeps a value on one line. `searchable()` and `sortable()` accept a closure for computed columns (`fn (Builder $query, string $term)` / `fn (Builder $query, string $direction)`); relation columns need one to be sorted. Columns can be hidden by the user unless `toggleable(false)`; `hiddenByDefault()` starts them hidden. The user's choice is kept in the session.
 
 **Filters.** `SelectFilter` (`multiple()`, `searchable()`), `BooleanFilter` (all / yes / no, `labels()` to rename) and `DateRangeFilter` (from / until, inclusive). They filter the column with their name; use `column()` for another one, or `query(fn (Builder $query, $value) => …)` for anything else. Active filters show as chips the user can remove.
+
+**Filters in sight.** By default the filters wait behind the "Filters" button. A table with `$filtersInSight` shows them above the rows at all times, with a "Clear filters" button (it clears the search too) while the list is filtered. On phones, mark the filters that stay in sight with `primary()`; the others go under "More filters" (with none marked, all of them stay).
+
+```php
+protected bool $filtersInSight = true;
+
+protected function filters(): array
+{
+    return [
+        DateRangeFilter::make('delivery_date', __('orders.delivery_date'))->shortcuts()->primary(),
+        SelectFilter::make('status', __('orders.status'))->options(OrderStatus::options())->primary(),
+        SearchSelectFilter::make('customer', __('orders.customer'))->column('customer_id')
+            ->search(fn (string $term) => Customer::query()->whereLike('name', "%{$term}%")->orderBy('name')->limit(20)->pluck('name', 'id'))
+            ->selectedLabel(fn (string $id) => Customer::query()->whereKey($id)->value('name')),
+    ];
+}
+```
+
+`shortcuts()` adds "Today", "This week" and "This month" buttons to a date range (weeks start on Monday; `weekStartsOn:` changes it); the one in use clears the range. `SearchSelectFilter` is for long lists: `search()` returns the options for what was typed (`''` when the list opens, at most `limit()`, 20 by default), and only the chosen option is sent with the page. `selectedLabel()` also checks the value that comes in the URL: when it returns null, the filter is ignored. The same remote search works in any Livewire form with `<x-admin-panel::select searchable :remote-search="['method', 'argument']" …>`.
+
+`searchPlaceholder()` says what the search looks for. A table whose default order is not one column (no `$defaultSort`, the order set in `filteredQuery()`) can name it with `defaultSortLabel()`, offered in the sort select of small screens.
 
 **Actions.** Row actions are links (`url()`) or server actions (`handle()`); `confirm()` asks first (the delete texts are the default for `danger()` actions; the message, title and button may be closures that receive the row's record, e.g. `->confirm(fn (Product $product) => __('products.delete_confirm', ['name' => $product->name]))`), and `visible()` hides them per row. Server actions reload the record through `query()` and check `visible()` again before running, so the table's query is the scope of everything it can touch. Bulk actions receive the selected records (or every record matching the search and filters, when the user selects them all) loaded the same way. `headerActions()` adds links to the toolbar and to the empty state.
 

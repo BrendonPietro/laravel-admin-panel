@@ -16,6 +16,8 @@ abstract class Filter
 
     protected ?string $column = null;
 
+    protected bool $primary = false;
+
     final protected function __construct(
         public readonly string $name,
         protected readonly ?string $label,
@@ -52,6 +54,23 @@ abstract class Filter
         $this->query = $query;
 
         return $this;
+    }
+
+    /**
+     * With filters always in sight (TableComponent::$filtersInSight), a primary
+     * filter stays in sight on phones; the others go under "More filters". With
+     * no filter marked, all of them stay in sight.
+     */
+    public function primary(bool $primary = true): static
+    {
+        $this->primary = $primary;
+
+        return $this;
+    }
+
+    public function isPrimary(): bool
+    {
+        return $this->primary;
     }
 
     public function apply(Builder $query, mixed $value): void

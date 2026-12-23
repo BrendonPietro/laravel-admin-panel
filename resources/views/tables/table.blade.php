@@ -5,6 +5,11 @@
     $colspan = count($columns) + ($hasBulk ? 1 : 0) + ($hasActions ? 1 : 0);
     $firstColumn = $columns[0] ?? null;
     $filterMap = collect($filterList)->keyBy('name');
+    $inSight = $filtersInSight && $filterList !== [];
+    // On phones, filters not marked primary() wait under "More filters".
+    $hasPrimary = $inSight && array_filter($filterList, fn ($filter) => $filter->isPrimary()) !== [];
+    $secondary = $hasPrimary ? array_values(array_filter($filterList, fn ($filter) => ! $filter->isPrimary())) : [];
+    $activeSecondary = count(array_filter($secondary, fn ($filter) => array_key_exists($filter->name, $activeFilters)));
 @endphp
 
 <div class="ap-table-card" id="{{ $tableId }}" x-data="{ filtersOpen: @js($activeFilters !== []) }" @if ($exportsPending) wire:poll.3s="checkExports" @endif>
@@ -18,7 +23,7 @@
                     type="search"
                     id="{{ $tableId }}-search"
                     class="ap-input ap-table-search__input"
-                    placeholder="{{ __('admin-panel::messages.table_search') }}"
+                    placeholder="{{ $searchPlaceholder ?? __('admin-panel::messages.table_search') }}"
                     autocomplete="off"
                     maxlength="100"
                     wire:model.live.debounce.400ms="search"
@@ -27,7 +32,7 @@
         @endif
 
         <div class="ap-table-toolbar__buttons">
-            @if ($filterList !== [])
+            @if ($filterList !== [] && ! $inSight)
                 <button
                     type="button"
                     class="ap-btn ap-btn--outline"
@@ -119,7 +124,51 @@
     </div>
 
     {{-- Filters --}}
-    @if ($filterList !== [])
+    @if ($inSight)
+        <div class="ap-table-filterbar" id="{{ $tableId }}-filters" x-data="{ more: false }">
+            <div class="ap-table-filterbar__grid">
+                @foreach ($filterList as $filter)
+                    <div
+                        @class([
+                            'ap-table-filterbar__item',
+                            'ap-table-filterbar__item--wide' => $filter instanceof \BrendonPietro\AdminPanel\Tables\Filters\DateRangeFilter,
+                            'ap-table-filterbar__item--secondary' => in_array($filter, $secondary, true),
+                        ])
+                        x-bind:class="{ 'is-shown': more }"
+                        wire:key="filter-{{ $filter->name }}"
+                    >
+                        @include($filter->view(), [
+                            'filter' => $filter,
+                            'model' => 'filters.'.$filter->name,
+                            'id' => $tableId.'-filter-'.\Illuminate\Support\Str::slug($filter->name),
+                            'value' => $activeFilters[$filter->name] ?? null,
+                        ])
+                    </div>
+                @endforeach
+            </div>
+
+            @if ($secondary !== [] || $isFiltered)
+                <div @class(['ap-table-filterbar__actions', 'ap-table-filterbar__actions--phones' => ! $isFiltered])>
+                    @if ($secondary !== [])
+                        <button type="button" class="ap-btn ap-btn--outline ap-btn--sm ap-table-filterbar__more" x-on:click="more = ! more" x-bind:aria-expanded="more.toString()" aria-controls="{{ $tableId }}-filters">
+                            <x-admin-panel::icon name="funnel" size="sm" />
+                            <span x-show="! more">{{ __('admin-panel::messages.table_more_filters') }}</span>
+                            <span x-show="more" x-cloak>{{ __('admin-panel::messages.table_fewer_filters') }}</span>
+                            @if ($activeSecondary > 0)
+                                <span class="ap-table-count">{{ $activeSecondary }}</span>
+                            @endif
+                        </button>
+                    @endif
+                    @if ($isFiltered)
+                        <button type="button" class="ap-btn ap-btn--ghost ap-btn--sm" wire:click="clearSearchAndFilters">
+                            <x-admin-panel::icon name="x" size="sm" />
+                            {{ __('admin-panel::messages.table_clear_filters') }}
+                        </button>
+                    @endif
+                </div>
+            @endif
+        </div>
+    @elseif ($filterList !== [])
         <div class="ap-table-filters" id="{{ $tableId }}-filters" x-show="filtersOpen" x-cloak>
             <div class="ap-grid">
                 @foreach ($filterList as $filter)
@@ -128,6 +177,7 @@
                             'filter' => $filter,
                             'model' => 'filters.'.$filter->name,
                             'id' => $tableId.'-filter-'.\Illuminate\Support\Str::slug($filter->name),
+                            'value' => $activeFilters[$filter->name] ?? null,
                         ])
                     </div>
                 @endforeach
@@ -135,7 +185,8 @@
         </div>
     @endif
 
-    @if ($activeFilters !== [])
+    {{-- With the filters in sight, their values are on screen already. --}}
+    @if ($activeFilters !== [] && ! $inSight)
         <div class="ap-table-chips">
             @foreach ($activeFilters as $name => $value)
                 <span class="ap-chip" wire:key="filter-chip-{{ $name }}">
@@ -196,7 +247,9 @@
         <div class="ap-table-mobile-sort">
             <label for="{{ $tableId }}-sort" class="ap-label">{{ __('admin-panel::messages.table_sort_by') }}</label>
             <select id="{{ $tableId }}-sort" class="ap-input ap-select" x-on:change="$wire.sortUsing($event.target.value)">
-                @if ($sortColumn === null)
+                @if ($defaultSortLabel !== null)
+                    <option value="" @selected($sortColumn === null)>{{ $defaultSortLabel }}</option>
+                @elseif ($sortColumn === null)
                     <option value="" selected>—</option>
                 @endif
                 @foreach ($sortableColumns as $column)
@@ -255,7 +308,7 @@
                             @php($sorted = $sortColumn === $column->name)
                             <th
                                 scope="col"
-                                class="ap-table__cell--{{ $column->align() }}"
+                                class="{{ $column->cellClass() }}"
                                 @if ($column->isSortable()) aria-sort="{{ $sorted ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}" @endif
                             >
                                 @if ($column->isSortable())
@@ -290,7 +343,7 @@
                                 </td>
                             @endif
                             @foreach ($columns as $column)
-                                <td class="ap-table__cell--{{ $column->align() }}" data-label="{{ $column->label() }}">{{ $column->render($record) }}</td>
+                                <td class="{{ $column->cellClass() }}" data-label="{{ $column->label() }}">{{ $column->render($record) }}</td>
                             @endforeach
                             @if ($hasActions)
                                 <td class="ap-table__actions">

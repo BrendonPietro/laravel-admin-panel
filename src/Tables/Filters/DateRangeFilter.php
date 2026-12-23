@@ -8,10 +8,54 @@ use Illuminate\Support\Carbon;
 /**
  * From / until dates (either may be empty), inclusive.
  *
- *     DateRangeFilter::make('delivery_date', __('orders.delivery_date')),
+ *     DateRangeFilter::make('delivery_date', __('orders.delivery_date'))->shortcuts(),
  */
 class DateRangeFilter extends Filter
 {
+    public const SHORTCUTS = ['today', 'week', 'month'];
+
+    /** @var list<string> */
+    protected array $shortcuts = [];
+
+    protected int $weekStartsOn = Carbon::MONDAY;
+
+    /**
+     * Buttons that fill the range with today, this week or this month (in the
+     * app's time zone).
+     *
+     * @param  list<string>  $shortcuts  of SHORTCUTS, in the order shown
+     * @param  int  $weekStartsOn  Carbon::MONDAY by default
+     */
+    public function shortcuts(array $shortcuts = self::SHORTCUTS, int $weekStartsOn = Carbon::MONDAY): static
+    {
+        $this->shortcuts = array_values(array_intersect($shortcuts, self::SHORTCUTS));
+        $this->weekStartsOn = $weekStartsOn;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, array{from: string, until: string}>
+     */
+    public function getShortcuts(): array
+    {
+        $ranges = [];
+
+        foreach ($this->shortcuts as $shortcut) {
+            $today = Carbon::today();
+
+            [$from, $until] = match ($shortcut) {
+                'today' => [$today, $today],
+                'week' => [$today->copy()->startOfWeek($this->weekStartsOn), $today->copy()->endOfWeek(($this->weekStartsOn + 6) % 7)],
+                'month' => [$today->copy()->startOfMonth(), $today->copy()->endOfMonth()],
+            };
+
+            $ranges[$shortcut] = ['from' => $from->format('Y-m-d'), 'until' => $until->format('Y-m-d')];
+        }
+
+        return $ranges;
+    }
+
     /**
      * @return array{from: string, until: string}
      */

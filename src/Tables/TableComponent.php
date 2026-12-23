@@ -9,7 +9,9 @@ use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Jobs\GenerateExport;
 use BrendonPietro\AdminPanel\Livewire\Concerns\InteractsWithFeedback;
 use BrendonPietro\AdminPanel\Models\Export;
+use BrendonPietro\AdminPanel\Tables\Filters\DateRangeFilter;
 use BrendonPietro\AdminPanel\Tables\Filters\Filter;
+use BrendonPietro\AdminPanel\Tables\Filters\SearchSelectFilter;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -82,6 +85,12 @@ abstract class TableComponent extends Component
     /** @var list<int> Exports of this user being written in the queue. */
     #[Locked]
     public array $pendingExports = [];
+
+    /**
+     * Shows the filters above the table at all times, instead of behind the
+     * "Filters" button. See Filter::primary() for phones.
+     */
+    protected bool $filtersInSight = false;
 
     /** Column sorted when the user has not chosen one. */
     protected ?string $defaultSort = null;
@@ -155,6 +164,23 @@ abstract class TableComponent extends Component
     }
 
     protected function label(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * What the search looks for, e.g. "Name or e-mail". Null: "Search…".
+     */
+    protected function searchPlaceholder(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * Name of an order that is not one column (no $defaultSort, the order set by
+     * filteredQuery()): offered in the small-screen sort select, to go back to it.
+     */
+    protected function defaultSortLabel(): ?string
     {
         return null;
     }
@@ -245,6 +271,15 @@ abstract class TableComponent extends Component
      */
     public function sortUsing(string $value): void
     {
+        // Back to the order of a table that names it (defaultSortLabel()).
+        if ($value === '') {
+            $this->sort = '';
+            $this->direction = '';
+            $this->resetPage();
+
+            return;
+        }
+
         [$name, $direction] = array_pad(explode(':', $value, 2), 2, 'asc');
 
         if ($this->sortableColumn($name) !== null) {
@@ -274,6 +309,43 @@ abstract class TableComponent extends Component
     {
         $this->search = '';
         $this->clearFilters();
+    }
+
+    /**
+     * A shortcut of a date range ("this week"); the one in use clears it.
+     */
+    public function applyFilterShortcut(string $name, string $shortcut): void
+    {
+        $filter = $this->filterMap()[$name] ?? null;
+        $range = $filter instanceof DateRangeFilter ? ($filter->getShortcuts()[$shortcut] ?? null) : null;
+
+        if ($range === null) {
+            return;
+        }
+
+        if ($filter->normalize($this->filters[$name] ?? null) === $range) {
+            $this->removeFilter($name);
+
+            return;
+        }
+
+        $this->filters[$name] = $range;
+        $this->updatedFilters();
+    }
+
+    /**
+     * Options of a SearchSelectFilter for what the user typed.
+     *
+     * @return list<array{value: string, label: string, disabled: bool}>
+     */
+    #[Renderless]
+    public function searchFilterOptions(string $name, string $term = ''): array
+    {
+        $filter = $this->filterMap()[$name] ?? null;
+
+        abort_unless($filter instanceof SearchSelectFilter, 404);
+
+        return $filter->options($term);
     }
 
     public function toggleColumn(string $name): void
@@ -713,6 +785,9 @@ abstract class TableComponent extends Component
             'pagePartiallySelected' => array_intersect($keys, $this->selected) !== [] && array_diff($keys, $this->selected) !== [],
             'selectedCount' => $this->selectsAllMatching ? $records->total() : count($this->selected),
             'isFiltered' => $this->searchTerm() !== '' || $activeFilters !== [],
+            'filtersInSight' => $this->filtersInSight,
+            'searchPlaceholder' => $this->searchPlaceholder(),
+            'defaultSortLabel' => $this->defaultSortLabel(),
             'perPageOptions' => $this->perPageOptions,
             'currentPerPage' => $this->currentPerPage(),
             'tableLabel' => $this->label(),
