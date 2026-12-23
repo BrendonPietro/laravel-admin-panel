@@ -7,6 +7,7 @@ use BrendonPietro\AdminPanel\Imports\Importer;
 use BrendonPietro\AdminPanel\Imports\ImporterRegistry;
 use BrendonPietro\AdminPanel\Imports\ImportProcessor;
 use BrendonPietro\AdminPanel\Imports\SpreadsheetReader;
+use BrendonPietro\AdminPanel\Imports\UnreadableSpreadsheet;
 use BrendonPietro\AdminPanel\Jobs\ProcessImport;
 use BrendonPietro\AdminPanel\Livewire\Concerns\InteractsWithFeedback;
 use BrendonPietro\AdminPanel\Models\Import;
@@ -108,10 +109,16 @@ class ImportWizard extends Component
             $headers = $reader->headers();
             $total = $headers === [] ? 0 : $reader->countDataRows();
         } catch (Throwable $exception) {
-            report($exception);
+            // A file refused for what it says of itself is not an error of the system.
+            $refused = $exception instanceof UnreadableSpreadsheet;
+
+            if (! $refused) {
+                report($exception);
+            }
+
             $import->deleteFiles();
             $import->delete();
-            $this->addError('file', __('admin-panel::messages.import_error_unreadable'));
+            $this->addError('file', $refused ? $exception->getMessage() : __('admin-panel::messages.import_error_unreadable'));
 
             return;
         }

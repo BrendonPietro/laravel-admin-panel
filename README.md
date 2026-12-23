@@ -986,7 +986,7 @@ AdminPanel::importer(ProductImporter::class);
 
 The import screen is at `AdminPanel::importUrl(ProductImporter::class)` (e.g. a header action of the table). It works in steps:
 
-1. **File:** `.xlsx` or `.csv` (the CSV separator — `;`, `,`, tab or `|` — and the encoding, UTF-8 or Windows-1252, are detected). A template can be downloaded: a data sheet with the highlighted header and one or two example rows, and an "Instructions" sheet with each column, how to fill it, whether it is required, an example and the hint.
+1. **File:** `.xlsx` or `.csv` (the CSV separator — `;`, `,`, tab or `|` — and the encoding, UTF-8 or Windows-1252, are detected). A template can be downloaded: a data sheet with the highlighted header and one or two example rows, and an "Instructions" sheet with each column, how to fill it, whether it is required, an example and the hint. An `.xlsx` that says it has more rows or columns than Excel allows (1,048,576 and 16,384) is refused before it is read (a file of 1 KB can name row 20,000,000), and so is one with an invalid dimension.
 2. **Columns:** spreadsheet columns are matched to fields by name (label, field or alias; case, accents and punctuation ignored), so spreadsheets that are not the template work too. The user can change the match or leave fields out.
 3. **Check:** every row is converted and validated, and the screen shows how many are valid, have errors, and will be created or updated, the first rows and the errors per row.
 4. **Import:** "only the valid rows" (rows with errors are skipped) or "all or nothing" (one transaction; refused while there are errors).
