@@ -6,6 +6,9 @@
 
 @php
     $brand = config('admin-panel.brand');
+    // Configs published before the option existed don't have the key.
+    $signInLogo = $brand['sign_in_logo'] ?? null;
+    $logo = $signInLogo ?: $brand['logo'];
     $status = session('status');
 @endphp
 
@@ -25,8 +28,12 @@
 <body class="ap-body ap-auth">
     <main class="ap-auth__main">
         <div class="ap-auth__brand">
-            @if ($brand['logo'])
-                <img src="{{ \Illuminate\Support\Str::isUrl($brand['logo']) ? $brand['logo'] : asset($brand['logo']) }}" alt="{{ $brand['name'] }}" class="ap-auth__logo">
+            @if ($logo)
+                <img
+                    src="{{ \Illuminate\Support\Str::isUrl($logo) ? $logo : asset($logo) }}"
+                    alt="{{ $brand['name'] }}"
+                    @class(['ap-auth__logo', 'ap-auth__logo--sign-in' => (bool) $signInLogo])
+                >
             @else
                 <span class="ap-auth__brand-name">{{ $brand['name'] }}</span>
             @endif
