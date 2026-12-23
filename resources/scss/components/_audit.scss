@@ -94,7 +94,11 @@
 
 .ap-settings__nav-link {
     color: f.token('link-color');
-    text-underline-offset: 2px;
+    font-weight: f.token('font-weight-semibold');
+
+    &:hover {
+        @include m.link-hover;
+    }
 
     &:focus-visible {
         @include m.focus-ring;
@@ -115,8 +119,9 @@
     justify-content: flex-end;
     gap: f.space('2');
     padding: f.space('3') f.space('4');
-    border: 1px solid f.token('border-color');
-    border-radius: f.token('radius-lg');
+    border-radius: f.token('card-radius');
     background: f.token('surface');
-    box-shadow: f.token('shadow-lg');
+    box-shadow: f.token('overlay-shadow');
+
+    --ap-focus-gap: var(--ap-surface);
 }

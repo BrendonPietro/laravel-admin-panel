@@ -9,6 +9,8 @@
     // Configs published before the option existed don't have the key.
     $signInLogo = $brand['sign_in_logo'] ?? null;
     $logo = $signInLogo ?: $brand['logo'];
+    // Without a version for the dark theme, the same logo shows in both.
+    $logoDark = $signInLogo ? ($brand['sign_in_logo_dark'] ?? null) : ($brand['logo_dark'] ?? null);
     $status = session('status');
 @endphp
 
@@ -23,6 +25,7 @@
     <title>{{ $title }} · {{ $brand['name'] }}</title>
 
     <x-admin-panel::app-icons />
+    <x-admin-panel::theme-script />
 
     @vite(config('admin-panel.vite.entries'), config('admin-panel.vite.build_directory'))
     @livewireStyles
@@ -34,8 +37,15 @@
                 <img
                     src="{{ \Illuminate\Support\Str::isUrl($logo) ? $logo : asset($logo) }}"
                     alt="{{ $brand['name'] }}"
-                    @class(['ap-auth__logo', 'ap-auth__logo--sign-in' => (bool) $signInLogo])
+                    @class(['ap-auth__logo', 'ap-auth__logo--sign-in' => (bool) $signInLogo, 'ap-logo--light' => (bool) $logoDark])
                 >
+                @if ($logoDark)
+                    <img
+                        src="{{ \Illuminate\Support\Str::isUrl($logoDark) ? $logoDark : asset($logoDark) }}"
+                        alt="{{ $brand['name'] }}"
+                        @class(['ap-auth__logo', 'ap-auth__logo--sign-in' => (bool) $signInLogo, 'ap-logo--dark'])
+                    >
+                @endif
             @else
                 <span class="ap-auth__brand-name">{{ $brand['name'] }}</span>
             @endif

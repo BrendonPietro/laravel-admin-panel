@@ -67,3 +67,65 @@
         padding-block-start: f.space('8');
     }
 }
+
+// The header over the menu (the package's layout) -----------------------------
+// A layout published before it has no .ap-shell--header and keeps the menu over
+// the full height, as above.
+
+.ap-shell--header {
+    display: flex;
+    flex-direction: column;
+
+    .ap-shell__main {
+        flex: 1;
+        min-height: 0;
+        margin-inline-start: 0;
+    }
+
+    // The page dims as the drawer slides over it; the header stays in reach.
+    .ap-shell__overlay {
+        inset-block-start: f.token('topbar-height');
+        background: f.token('backdrop');
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 240ms;
+
+        &.is-open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+    }
+}
+
+// From "lg" up only the content scrolls, with the room of its scrollbar always
+// kept. The whole page scrolling would leave a strip beside the header.
+@media screen and (min-width: #{f.breakpoint(s.$sidebar-breakpoint)}) {
+    .ap-shell--header {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+
+        .ap-shell__main {
+            // What is positioned inside stays inside, or it would stretch the document.
+            position: relative;
+            overflow-y: auto;
+            scrollbar-gutter: stable;
+            margin-inline-start: f.token('sidebar-width');
+            transition: margin-inline-start 280ms cubic-bezier(0.22, 0.8, 0.3, 1);
+        }
+    }
+
+    [data-ap-sidebar='closed'] .ap-shell--header .ap-shell__main {
+        margin-inline-start: 0;
+        transition: margin-inline-start 240ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+}
+
+// Below it the page scrolls, under the header.
+@media screen and (max-width: calc(#{f.breakpoint(s.$sidebar-breakpoint)} - 0.02px)) {
+    html:has(.ap-shell--header) {
+        scrollbar-gutter: stable;
+        scroll-padding-block-start: f.token('topbar-height');
+    }
+}

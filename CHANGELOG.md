@@ -4,6 +4,38 @@ All notable changes to this package. The format follows [Keep a Changelog](https
 and versions follow [Semantic Versioning](https://semver.org/): a change that breaks an app using the
 package only ships in a new major version.
 
+## [Unreleased]
+
+The panel's new look. Nothing to change in an app to get it, but read "Changed" before updating.
+
+### Added
+
+- Dark theme for the panel and the sign-in screens, following the device until the person chooses;
+  its colors are derived from the light ones or given in the `$dark` SCSS map. Charts redraw at
+  once. Turn it off with `admin-panel.theme.dark_mode`.
+- A theme from `$primary` alone: surfaces, texts, sidebar, header and dark theme with the contrast
+  of WCAG AA.
+- Tokens for fields (`$field-bg`, `$text-quiet`, `$control-border`, field height and line),
+  selected rows, header, card and toast corners, and `$contrast-colors`.
+- `brand.logo_dark`, `brand.sign_in_logo_dark` and `brand.show_name`.
+- An `icon` prop on inputs and native selects; icons for invalid, read-only and date fields.
+- Menu groups open and close, and the menu can be tucked away on large screens; both are remembered.
+
+### Changed
+
+- The header runs over the menu, across the page; on large screens only the content scrolls.
+- `brand.logo` is now shown in the header, on the light background, instead of the dark sidebar:
+  a logo made for a dark background needs to move to `logo_dark`.
+- The dark theme is on by default: screens of the app with fixed colors need the tokens, or set
+  `theme.dark_mode` to false.
+- Fields and buttons: pill shaped, with light and shadow for an edge; 40px high (44px on phones).
+  Own checkboxes and radios; open lists styled where the browser allows it.
+- Cards, tables and dialogs with 24px corners; no accent bars on the active menu item or on toasts;
+  no underlined links.
+- Derived defaults replace the fixed gray ones for surfaces, texts and sidebar; the header is 4.5rem
+  and the sidebar 18rem.
+- Views published before this version keep the old layout (menu over the full height).
+
 ## [1.0.0] - 2026-12-23
 
 First stable release. Requires PHP 8.4 or 8.5 and Laravel 13.

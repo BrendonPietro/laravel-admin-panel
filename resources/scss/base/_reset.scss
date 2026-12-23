@@ -13,6 +13,8 @@
 html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    accent-color: var(--ap-control-accent);
 }
 
 body {
@@ -39,10 +41,14 @@ select {
 }
 
 button {
-    cursor: pointer;
     background: none;
     border: 0;
     padding: 0;
+}
+
+// The hand on everything that can be clicked.
+:where(a[href], button, summary, label, select, [role='button'], input[type='checkbox'], input[type='radio'], input[type='submit'], input[type='button'], input[type='file']):where(:not(:disabled)) {
+    cursor: pointer;
 }
 
 p,
@@ -70,13 +76,16 @@ table {
     display: none !important;
 }
 
+// Who turned animations off sees every change at once, delays included.
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
+        animation-delay: 0s !important;
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         scroll-behavior: auto !important;
+        transition-delay: 0s !important;
         transition-duration: 0.01ms !important;
     }
 }

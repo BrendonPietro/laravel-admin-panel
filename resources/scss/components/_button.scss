@@ -1,29 +1,35 @@
 @use '../functions' as f;
 @use '../mixins' as m;
 
+// Buttons speak the language of the fields: same height, radius and shadow.
 .ap-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: f.space('2');
-    min-height: 2.5rem;
-    padding: f.space('2') f.space('4');
-    border: 1px solid transparent;
-    border-radius: f.token('radius-md');
+    gap: f.token('field-gap');
+    min-height: f.token('field-height');
+    padding: f.space('2') f.space('5');
+    border: 0;
+    border-radius: calc(#{f.token('field-height')} / 2);
     font-size: f.token('font-size-sm');
     font-weight: f.token('font-weight-medium');
-    line-height: 1.25rem;
+    line-height: f.token('field-line-height');
     text-decoration: none;
     white-space: nowrap;
     user-select: none;
 
-    @include m.transition(background-color, border-color, color, box-shadow);
+    @include m.squircle;
+    @include m.transition(background-color, color, box-shadow, filter);
 
     &:disabled,
     &[aria-disabled='true'] {
         cursor: not-allowed;
         opacity: 0.55;
         pointer-events: none;
+    }
+
+    &:focus-visible {
+        @include m.field-ring;
     }
 }
 
@@ -32,22 +38,25 @@
     .ap-btn--#{$name} {
         background: f.token($name);
         color: f.token('#{$name}-contrast');
+        box-shadow:
+            0 1px 2px color-mix(in srgb, var(--ap-shade) 22%, transparent),
+            inset 0 0.5px 0 rgb(255 255 255 / 0.18);
 
         &:hover {
-            background: f.token('#{$name}-600');
+            background: f.token('#{$name}-hover');
         }
 
         &:active {
-            background: f.token('#{$name}-700');
+            filter: brightness(0.94);
         }
     }
 }
 
 .ap-btn--outline {
-    border-color: f.token('border-color');
-    background: f.token('surface');
+    background: f.token('field-bg');
     color: f.token('text-color');
-    box-shadow: f.token('shadow-sm');
+    box-shadow: f.token('field-shadow');
+    font-weight: f.token('font-weight-normal');
 
     &:hover {
         background: f.token('surface-muted');
@@ -66,25 +75,31 @@
 .ap-btn--sm {
     min-height: 2rem;
     padding: f.space('1') f.space('3');
+    border-radius: 1rem;
     font-size: f.token('font-size-xs');
 }
 
 .ap-btn--lg {
     min-height: 3rem;
-    padding: f.space('3') f.space('5');
+    padding: f.space('3') f.space('6');
+    border-radius: 1.5rem;
     font-size: f.token('font-size-base');
 }
 
-// Square button holding only an icon (always pair it with an accessible label).
+// Round button holding only an icon (always pair it with an accessible label).
 .ap-btn--icon {
-    width: 2.5rem;
+    width: f.token('field-height');
+    height: f.token('field-height');
     padding: 0;
+    border-radius: f.token('radius-full');
 
     &.ap-btn--sm {
         width: 2rem;
+        height: 2rem;
     }
 
     &.ap-btn--lg {
         width: 3rem;
+        height: 3rem;
     }
 }

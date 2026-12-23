@@ -19,7 +19,7 @@
     }
 
     th {
-        background: f.token('surface-muted');
+        background: f.token('surface');
         color: f.token('text-muted');
         font-size: f.token('font-size-xs');
         font-weight: f.token('font-weight-semibold');
@@ -34,7 +34,7 @@
         }
 
         &.is-selected {
-            background: f.token('primary-50');
+            background: f.token('selected-bg');
         }
 
         &:last-child td {
@@ -220,6 +220,12 @@
     }
 }
 
+// Gray, for a state with no colour of its own.
+.ap-badge--neutral {
+    background: f.token('surface-muted');
+    color: f.token('text-muted');
+}
+
 // Checkbox --------------------------------------------------------------------
 
 .ap-check {
@@ -227,22 +233,11 @@
     align-items: center;
     gap: f.space('2');
     font-size: f.token('font-size-sm');
-    cursor: pointer;
 }
 
 .ap-check__input {
-    width: 1.125rem;
-    height: 1.125rem;
-    margin: 0;
-    accent-color: f.token('primary');
-    cursor: pointer;
-
     &:focus-visible {
         @include m.focus-ring;
-    }
-
-    &:disabled {
-        cursor: not-allowed;
     }
 }
 
@@ -254,9 +249,11 @@
     background: none;
     color: f.token('link-color');
     font: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
+    font-weight: f.token('font-weight-semibold');
+
+    &:hover {
+        @include m.link-hover;
+    }
 
     &:focus-visible {
         @include m.focus-ring;
@@ -282,20 +279,32 @@
     max-height: 20rem;
     overflow-y: auto;
     padding: f.space('3');
-    border: 1px solid f.token('border-color');
-    border-radius: f.token('radius-md');
-    background: f.token('surface');
-    box-shadow: f.token('shadow-lg');
+    border-radius: f.token('toast-radius');
+    background: f.token('field-bg');
+    box-shadow: f.token('overlay-shadow');
+    scrollbar-gutter: stable;
+
+    --ap-focus-gap: var(--ap-field-bg);
 }
 
 // Data table card ---------------------------------------------------------------
 
 .ap-table-card {
     min-width: 0;
-    border: 1px solid f.token('border-color');
-    border-radius: f.token('radius-lg');
+    border-radius: f.token('card-radius');
     background: f.token('surface');
-    box-shadow: f.token('shadow-sm');
+    box-shadow: f.token('card-shadow');
+
+    @include m.squircle;
+
+    --ap-focus-gap: var(--ap-surface);
+
+    // Rows never poke out of the rounded corners.
+    > .ap-table-wrap:last-child {
+        overflow-y: hidden;
+        border-end-start-radius: inherit;
+        border-end-end-radius: inherit;
+    }
 }
 
 .ap-table-toolbar {
@@ -303,7 +312,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: f.space('2') f.space('3');
-    padding: f.space('3') f.space('4');
+    padding: f.space('4') f.space('4') f.space('3');
 }
 
 .ap-table-toolbar__buttons {
@@ -322,14 +331,16 @@
 .ap-table-search__icon {
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-start: f.space('3');
-    color: f.token('text-muted');
+    inset-inline-start: calc((#{f.token('field-height')} - #{f.token('field-line-height')}) / 2);
+    width: f.token('field-line-height');
+    height: f.token('field-line-height');
+    color: f.token('text-quiet');
     transform: translateY(-50%);
     pointer-events: none;
 }
 
 .ap-table-search__input {
-    padding-inline-start: f.space('10');
+    padding-inline-start: calc((#{f.token('field-height')} - #{f.token('field-line-height')}) / 2 + #{f.token('field-line-height')} + #{f.token('field-gap')});
 }
 
 .ap-table-count {
@@ -356,9 +367,7 @@
 }
 
 .ap-table-filters {
-    padding: f.space('3') f.space('4') f.space('4');
-    border-block-start: 1px solid f.token('border-color');
-    background: f.token('surface-muted');
+    padding: 0 f.space('4') f.space('4');
 }
 
 .ap-table-date-range {
@@ -368,6 +377,10 @@
     margin: 0;
     padding: 0;
     border: 0;
+
+    > legend {
+        padding-inline-start: f.token('field-inset');
+    }
 }
 
 .ap-table-date-range__inputs {
@@ -396,8 +409,7 @@
     display: flex;
     flex-direction: column;
     gap: f.space('2');
-    padding: f.space('3') f.space('4') f.space('4');
-    border-block-start: 1px solid f.token('border-color');
+    padding: 0 f.space('4') f.space('4');
 }
 
 .ap-table-filterbar__grid {
@@ -413,6 +425,11 @@
 
 .ap-table-filterbar__item {
     min-width: 0;
+
+    // "All" is what the filter shows, not a hint: the same color as in a native list.
+    .ap-combobox__search::placeholder {
+        color: f.token('text-color');
+    }
 }
 
 // A date range holds two date fields side by side.
@@ -539,8 +556,8 @@
 
 .ap-select--sm {
     width: auto;
-    min-height: 2rem;
-    padding-block: f.space('1');
+    height: 2rem;
+    padding-inline: f.space('3') f.space('8');
     font-size: f.token('font-size-sm');
 }
 
@@ -579,13 +596,13 @@
     min-width: 2.25rem;
     height: 2.25rem;
     padding: 0 f.space('2');
-    border: 1px solid transparent;
-    border-radius: f.token('radius-md');
+    border: 0;
+    border-radius: f.token('radius-full');
     background: none;
     color: f.token('text-color');
     font: inherit;
     cursor: pointer;
-    @include m.transition(background-color, border-color);
+    @include m.transition(background-color);
 
     &:hover:not(:disabled, .is-current) {
         background: f.token('surface-muted');
@@ -602,9 +619,8 @@
     }
 
     &.is-current {
-        border-color: f.token('primary');
-        background: f.token('primary-50');
-        color: f.token('primary-700');
+        background: f.token('selected-bg');
+        color: f.token('text-color');
         font-weight: f.token('font-weight-semibold');
         cursor: default;
     }
@@ -637,9 +653,9 @@
     align-items: center;
     gap: f.space('2');
     inline-size: 100%;
-    padding: f.space('2');
+    padding: f.space('2') f.space('3');
     border: 0;
-    border-radius: f.token('radius-sm');
+    border-radius: 0.875rem;
     background: none;
     color: f.token('text-color');
     font: inherit;

@@ -14,6 +14,7 @@
     <title>{{ $title ? $title.' · ' : '' }}{{ config('admin-panel.brand.name') }}</title>
 
     <x-admin-panel::app-icons />
+    <x-admin-panel::theme-script menu />
     <x-admin-panel::early-clicks />
 
     @vite(config('admin-panel.vite.entries'), config('admin-panel.vite.build_directory'))
@@ -24,35 +25,21 @@
 <body class="ap-body">
     <a href="#ap-main" class="ap-skip-link">{{ __('admin-panel::messages.skip_to_content') }}</a>
 
-    <div
-        class="ap-shell"
-        x-data="{
-            sidebarOpen: false,
-            openSidebar() {
-                this.sidebarOpen = true;
-                this.$nextTick(() => this.$refs.sidebarClose.focus());
-            },
-            closeSidebar() {
-                if (! this.sidebarOpen) return;
-                this.sidebarOpen = false;
-                this.$nextTick(() => this.$refs.sidebarToggle.focus());
-            },
-        }"
-        x-on:keydown.escape.window="closeSidebar()"
-    >
+    <div class="ap-shell ap-shell--header" x-data="apShell" x-on:keydown.escape.window="closeSidebar()">
+        <x-admin-panel::topbar>
+            {{ $topbar ?? '' }}
+        </x-admin-panel::topbar>
+
         <x-admin-panel::sidebar>
             @isset($sidebarFooter)
                 <x-slot:footer>{{ $sidebarFooter }}</x-slot:footer>
             @endisset
         </x-admin-panel::sidebar>
 
-        <div class="ap-shell__overlay" x-show="sidebarOpen" x-transition.opacity x-on:click="closeSidebar()" x-cloak></div>
+        <div class="ap-shell__overlay" x-bind:class="{ 'is-open': sidebarOpen }" x-on:click="closeSidebar()" aria-hidden="true"></div>
 
-        <div class="ap-shell__main">
-            <x-admin-panel::topbar>
-                {{ $topbar ?? '' }}
-            </x-admin-panel::topbar>
-
+        {{-- Under an open drawer the page takes no focus. --}}
+        <div class="ap-shell__main" x-effect="$el.inert = sidebarOpen">
             <main id="ap-main" class="ap-main" tabindex="-1">
                 @if (config('admin-panel.notice'))
                     <p class="ap-notice" role="note">{{ __(config('admin-panel.notice')) }}</p>

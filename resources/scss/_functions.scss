@@ -1,7 +1,7 @@
-@use 'sass:color';
 @use 'sass:list';
 @use 'sass:map';
 @use 'sass:math';
+@use 'derive' as d;
 @use 'settings' as s;
 
 // All theme colors, keyed by name.
@@ -53,18 +53,12 @@ $shade-steps: (
     900: 60%,
 ) !default;
 
-// Rounds the channels of a computed color so it compiles to a plain hex value.
 @function round-color($color) {
-    @return rgb(
-        math.round(color.channel($color, 'red', $space: rgb)),
-        math.round(color.channel($color, 'green', $space: rgb)),
-        math.round(color.channel($color, 'blue', $space: rgb)),
-        color.channel($color, 'alpha', $space: rgb)
-    );
+    @return d.round-color($color);
 }
 
 @function mix($a, $b, $weight) {
-    @return round-color(color.mix($a, $b, $weight));
+    @return d.mix($a, $b, $weight);
 }
 
 @function shade($color, $step) {
@@ -85,43 +79,65 @@ $shade-steps: (
     @return $color;
 }
 
-// WCAG relative luminance.
-@function luminance($color) {
-    $rgb: (
-        'r': color.channel($color, 'red', $space: rgb),
-        'g': color.channel($color, 'green', $space: rgb),
-        'b': color.channel($color, 'blue', $space: rgb),
-    );
+// The shades of a dark theme: the light steps sink into the dark surface and the
+// deep ones rise towards white, so that "color-800 on color-100" stays readable.
+$dark-shade-steps: (
+    50: -12%,
+    100: -20%,
+    200: -32%,
+    300: -45%,
+    400: -65%,
+    500: 0%,
+    600: 12%,
+    700: 30%,
+    800: 55%,
+    900: 70%,
+) !default;
 
-    @each $name, $value in $rgb {
-        $value: math.div($value, 255);
+@function dark-shade($color, $step, $surface) {
+    $amount: map.get($dark-shade-steps, $step);
 
-        @if $value <= 0.03928 {
-            $value: math.div($value, 12.92);
-        } @else {
-            $value: math.pow(math.div($value + 0.055, 1.055), 2.4);
-        }
-
-        $rgb: map.merge($rgb, ($name: $value));
+    @if $amount < 0 {
+        @return mix($color, $surface, math.abs($amount));
     }
 
-    @return 0.2126 * map.get($rgb, 'r') + 0.7152 * map.get($rgb, 'g') + 0.0722 * map.get($rgb, 'b');
+    @if $amount > 0 {
+        @return mix(#fff, $color, $amount);
+    }
+
+    @return $color;
+}
+
+// WCAG relative luminance.
+@function luminance($color) {
+    @return d.luminance($color);
 }
 
 @function contrast-ratio($a, $b) {
-    $la: luminance($a);
-    $lb: luminance($b);
-
-    @return math.div(math.max($la, $lb) + 0.05, math.min($la, $lb) + 0.05);
+    @return d.contrast-ratio($a, $b);
 }
 
 // Readable text color (white or near-black) on top of $background.
 @function contrast-color($background, $dark: #111827, $light: #fff) {
-    @if contrast-ratio($background, $light) >= contrast-ratio($background, $dark) {
-        @return $light;
+    @return d.contrast-color($background, $dark, $light);
+}
+
+// The text color of a theme color, unless the app gave one.
+@function on-color($name, $color) {
+    @if map.has-key(s.$contrast-colors, $name) {
+        @return map.get(s.$contrast-colors, $name);
     }
 
-    @return $dark;
+    @return contrast-color($color);
+}
+
+// Hover of a solid button: away from its text, so that the contrast is kept.
+@function hover-color($color, $on) {
+    @if d.is-dark($on) or d.luminance($color) < 0.05 {
+        @return mix(#fff, $color, 12%);
+    }
+
+    @return mix(#000, $color, 14%);
 }
 
 // Reference to a runtime token: token('primary-600') -> var(--ap-primary-600).

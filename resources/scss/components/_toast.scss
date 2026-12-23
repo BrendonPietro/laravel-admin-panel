@@ -27,20 +27,19 @@
 }
 
 .ap-toast {
-    --ap-toast-accent: var(--ap-info);
     --ap-toast-icon: var(--ap-info-600);
+    --ap-focus-gap: var(--ap-field-bg);
 
     display: flex;
     align-items: flex-start;
     gap: f.space('3');
     padding: f.space('3') f.space('3') f.space('3') f.space('4');
-    border: 1px solid f.token('border-color');
-    border-inline-start: 4px solid var(--ap-toast-accent);
-    border-radius: f.token('radius-md');
-    background: f.token('surface');
-    box-shadow: f.token('shadow-lg');
+    border-radius: f.token('toast-radius');
+    background: f.token('field-bg');
+    box-shadow: f.token('overlay-shadow');
     pointer-events: auto;
 
+    @include m.squircle;
     @include m.transition(transform, opacity);
 }
 
@@ -53,18 +52,16 @@
     }
 }
 
+// The icon alone says the kind: no accent bar.
 .ap-toast--success {
-    --ap-toast-accent: var(--ap-success);
     --ap-toast-icon: var(--ap-success-600);
 }
 
 .ap-toast--error {
-    --ap-toast-accent: var(--ap-danger);
     --ap-toast-icon: var(--ap-danger-600);
 }
 
 .ap-toast--warning {
-    --ap-toast-accent: var(--ap-warning);
     --ap-toast-icon: var(--ap-warning-700);
 }
 

@@ -64,9 +64,9 @@
     align-items: center;
     gap: f.space('2');
     padding: f.space('8') f.space('4');
-    border: 2px dashed f.token('border-color');
-    border-radius: f.token('radius-lg');
-    background: f.token('surface-muted');
+    border: 1.5px dashed f.token('control-border');
+    border-radius: f.token('card-radius');
+    background: f.token('field-bg');
     text-align: center;
     cursor: pointer;
     transition: border-color f.token('transition-duration') f.token('transition-easing');
@@ -160,7 +160,7 @@
     > div {
         padding: f.space('3') f.space('4');
         border: 1px solid f.token('border-color');
-        border-radius: f.token('radius-md');
+        border-radius: f.token('radius-xl');
     }
 
     dt {
@@ -255,7 +255,7 @@
     gap: f.space('3');
     padding: f.space('4');
     border: 1px solid f.token('border-color');
-    border-radius: f.token('radius-md');
+    border-radius: f.token('radius-xl');
     cursor: pointer;
 
     &:has(input:checked) {
@@ -264,8 +264,7 @@
     }
 
     input {
-        margin-block-start: 0.25rem;
-        accent-color: f.token('primary');
+        margin-block-start: 0.125rem;
     }
 
     > span {

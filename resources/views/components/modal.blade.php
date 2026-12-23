@@ -33,7 +33,8 @@
             @if ($description) aria-describedby="{{ $id }}-description" @endif
             tabindex="-1"
             x-show="isOpen"
-            x-trap.inert.noscroll="isOpen"
+            x-trap.inert="isOpen"
+            x-ap-scroll-lock="isOpen"
             x-on:keydown.escape.stop="close()"
             x-transition:enter-start="ap-modal__panel--entering"
             x-transition:leave-end="ap-modal__panel--entering"

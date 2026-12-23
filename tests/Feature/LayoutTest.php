@@ -33,7 +33,7 @@ class LayoutTest extends TestCase
         $this->get('/admin')
             ->assertOk()
             ->assertSee('<title>Dashboard · Acme Admin</title>', false)
-            ->assertSee('class="ap-shell"', false)
+            ->assertSee('class="ap-shell ap-shell--header"', false)
             ->assertSee('id="ap-sidebar"', false)
             ->assertSee('Acme Admin')
             ->assertSee('Skip to content')
@@ -197,6 +197,74 @@ class LayoutTest extends TestCase
                 ->assertDontSee('rel="manifest"', false)
                 ->assertDontSee('theme-color', false);
         }
+    }
+
+    public function test_the_header_shows_the_logo_of_each_theme_and_the_name_if_asked(): void
+    {
+        config(['admin-panel.brand.logo' => 'images/logo.png', 'admin-panel.brand.logo_dark' => 'images/logo-dark.png']);
+
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee('<img src="'.asset('images/logo.png').'" alt="" class="ap-topbar__logo ap-logo--light">', false)
+            ->assertSee('<img src="'.asset('images/logo-dark.png').'" alt="" class="ap-topbar__logo ap-logo--dark">', false)
+            ->assertSee('<span class="ap-topbar__name">Acme Admin</span>', false);
+
+        config(['admin-panel.brand.show_name' => false, 'admin-panel.brand.logo_dark' => null]);
+
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee('<img src="'.asset('images/logo.png').'" alt="Acme Admin" class="ap-topbar__logo">', false)
+            ->assertDontSee('ap-topbar__name', false)
+            ->assertDontSee('ap-logo--dark', false);
+    }
+
+    public function test_the_sign_in_screen_has_a_logo_for_the_dark_theme(): void
+    {
+        config(['admin-panel.brand.sign_in_logo' => 'images/full.png', 'admin-panel.brand.sign_in_logo_dark' => 'images/full-dark.png']);
+        Auth::forgetUser();
+
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('src="'.asset('images/full-dark.png').'"', false)
+            ->assertSee('ap-logo--dark', false);
+    }
+
+    public function test_panel_and_sign_in_screens_set_the_theme_before_the_page_is_painted(): void
+    {
+        $html = $this->get('/admin')->assertOk()->getContent();
+
+        $this->assertLessThan(strpos($html, '</head>'), strpos($html, 'prefers-color-scheme: dark'));
+        $this->assertStringContainsString('ap-sidebar', $html);
+        // The header's switch and the item of the user menu on phones.
+        $this->assertSame(2, substr_count($html, 'data-ap-theme-toggle'."\n") + substr_count($html, 'data-ap-theme-toggle>'));
+
+        Auth::forgetUser();
+
+        $this->get('/admin/login')->assertOk()->assertSee('prefers-color-scheme: dark', false);
+    }
+
+    public function test_dark_mode_can_be_turned_off(): void
+    {
+        config(['admin-panel.theme.dark_mode' => false]);
+
+        $this->get('/admin')
+            ->assertOk()
+            ->assertDontSee('prefers-color-scheme', false)
+            ->assertDontSee('data-ap-theme-toggle', false);
+    }
+
+    public function test_the_section_of_the_current_page_opens_and_the_others_start_closed(): void
+    {
+        AdminPanel::menu(function (Menu $menu) {
+            $menu->group('Sales', fn (MenuGroup $group) => $group->add(MenuItem::make('Orders')->route('orders.index')));
+            $menu->group('Stock', fn (MenuGroup $group) => $group->add(MenuItem::make('Items')->url('/admin/items')));
+        });
+
+        $html = $this->get('/admin/orders')->assertOk()->getContent();
+        $key = fn (string $label) => MenuGroup::make($label)->key();
+
+        $this->assertMatchesRegularExpression('/data-ap-nav-toggle="'.$key('Sales').'"\s+data-ap-current\s+aria-expanded="true"/', $html);
+        $this->assertMatchesRegularExpression('/data-ap-nav-toggle="'.$key('Stock').'"\s+aria-expanded="false"/', $html);
     }
 
     public function test_breadcrumbs_component_can_skip_home(): void

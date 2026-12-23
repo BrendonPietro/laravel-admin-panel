@@ -62,6 +62,14 @@ class MenuGroup
         return __($this->label);
     }
 
+    /**
+     * Stable across languages: what the browser remembers the section by.
+     */
+    public function key(): string
+    {
+        return substr(md5($this->label), 0, 8);
+    }
+
     public function getSort(): int
     {
         return $this->sort;

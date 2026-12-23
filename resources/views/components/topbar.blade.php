@@ -5,6 +5,15 @@
     $initials = $userName
         ? collect(preg_split('/\s+/', trim($userName)))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('')
         : null;
+
+    $brand = config('admin-panel.brand');
+    $asset = fn (?string $path) => blank($path) ? null : (\Illuminate\Support\Str::isUrl($path) || str_starts_with($path, '//') ? $path : asset($path));
+    // Configs published before these options existed don't have the keys.
+    $logo = $asset($brand['logo'] ?? null);
+    $logoDark = $asset($brand['logo_dark'] ?? null);
+    $showName = $logo === null || ($brand['show_name'] ?? true);
+    $homeUrl = Route::has('admin-panel.dashboard') ? route('admin-panel.dashboard') : url('/');
+    $darkMode = config('admin-panel.theme.dark_mode', true);
 @endphp
 
 <header class="ap-topbar">
@@ -13,19 +22,51 @@
             type="button"
             class="ap-btn ap-btn--ghost ap-btn--icon ap-topbar__toggle"
             x-ref="sidebarToggle"
-            x-on:click="openSidebar()"
+            x-on:click="typeof toggleSidebar === 'function' ? toggleSidebar() : openSidebar()"
             aria-controls="ap-sidebar"
-            x-bind:aria-expanded="sidebarOpen.toString()"
+            x-bind:aria-expanded="String(typeof expanded === 'boolean' ? expanded : sidebarOpen)"
             aria-expanded="false"
+            x-bind:aria-label="(typeof expanded === 'boolean' ? expanded : sidebarOpen) ? @js(__('admin-panel::messages.close_menu')) : @js(__('admin-panel::messages.open_menu'))"
+            aria-label="{{ __('admin-panel::messages.open_menu') }}"
         >
-            <x-admin-panel::icon name="menu" :label="__('admin-panel::messages.open_menu')" />
+            <x-admin-panel::icon name="menu" />
         </button>
 
+        <a href="{{ $homeUrl }}" class="ap-topbar__brand">
+            @if ($logo)
+                <img src="{{ $logo }}" alt="{{ $showName ? '' : $brand['name'] }}" @class(['ap-topbar__logo', 'ap-logo--light' => $logoDark !== null])>
+                @if ($logoDark)
+                    <img src="{{ $logoDark }}" alt="{{ $showName ? '' : $brand['name'] }}" class="ap-topbar__logo ap-logo--dark">
+                @endif
+            @endif
+            @if ($showName)
+                <span class="ap-topbar__name">{{ $brand['name'] }}</span>
+            @endif
+        </a>
+    </div>
+
+    <div class="ap-topbar__middle">
         {{ $slot }}
     </div>
 
-    @if ($userName)
-        <div class="ap-topbar__end">
+    <div class="ap-topbar__end">
+        @if ($darkMode)
+            <button
+                type="button"
+                class="ap-btn ap-btn--ghost ap-btn--icon ap-theme-toggle"
+                data-ap-theme-toggle
+                aria-pressed="false"
+                aria-label="{{ __('admin-panel::messages.dark_mode') }}"
+                title="{{ __('admin-panel::messages.dark_mode') }}"
+            >
+                <span class="ap-theme-icons" aria-hidden="true">
+                    <x-admin-panel::icon name="moon" class="ap-theme-icons__moon" />
+                    <x-admin-panel::icon name="sun" class="ap-theme-icons__sun" />
+                </span>
+            </button>
+        @endif
+
+        @if ($userName)
             <div
                 class="ap-popover ap-user-menu"
                 x-data="{ open: false }"
@@ -63,6 +104,17 @@
                         </a>
                     @endif
 
+                    @if ($darkMode)
+                        <button type="button" class="ap-user-menu__item ap-user-menu__theme" data-ap-theme-toggle>
+                            <span class="ap-theme-icons" aria-hidden="true">
+                                <x-admin-panel::icon name="moon" size="sm" class="ap-theme-icons__moon" />
+                                <x-admin-panel::icon name="sun" size="sm" class="ap-theme-icons__sun" />
+                            </span>
+                            <span class="ap-theme-label--light">{{ __('admin-panel::messages.dark_mode') }}</span>
+                            <span class="ap-theme-label--dark">{{ __('admin-panel::messages.light_mode') }}</span>
+                        </button>
+                    @endif
+
                     @if (\Illuminate\Support\Facades\Route::has('admin-panel.logout'))
                         <form method="POST" action="{{ route('admin-panel.logout') }}" class="ap-user-menu__form">
                             @csrf
@@ -74,6 +126,6 @@
                     @endif
                 </div>
             </div>
-        </div>
-    @endif
+        @endif
+    </div>
 </header>

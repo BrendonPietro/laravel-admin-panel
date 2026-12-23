@@ -1,15 +1,41 @@
 @use 'sass:list';
+@use 'sass:map';
+@use '../derive' as d;
 @use '../settings' as s;
 @use '../functions' as f;
+@use '../mixins' as m;
 
 // Runtime tokens. Apps can also override any of them in plain CSS.
+
+// The dark theme, worked out once from the light one and s.$dark.
+$dark: d.dark-palette(s.$primary, s.$sidebar-bg, f.theme-colors(), s.$dark);
+
+// Text links brighten on hover when they are deep, and dim when they are not.
+@function link-hover($color) {
+    @if d.luminance($color) < 0.12 {
+        @return 1.4;
+    }
+
+    @return 0.82;
+}
+
 :root {
+    color-scheme: light;
+
     @each $name, $color in f.theme-colors() {
+        $on: f.on-color($name, $color);
+
         --ap-#{$name}: #{$color};
-        --ap-#{$name}-contrast: #{f.contrast-color($color)};
+        --ap-#{$name}-contrast: #{$on};
+        --ap-#{$name}-hover: #{f.hover-color($color, $on)};
 
         @each $step, $amount in f.$shade-steps {
             --ap-#{$name}-#{$step}: #{f.shade($color, $step)};
+        }
+
+        // Badges and chips write 800 over 100: deeper still for a light color.
+        @if d.contrast-ratio(f.shade($color, 800), f.shade($color, 100)) < 4.5 {
+            --ap-#{$name}-800: #{d.readable(f.shade($color, 800), (f.shade($color, 100), f.shade($color, 50)), 4.5)};
         }
     }
 
@@ -21,21 +47,65 @@
 
     --ap-body-bg: #{s.$body-bg};
     --ap-surface: #{s.$surface};
+    --ap-field-bg: #{s.$field-bg};
     --ap-surface-muted: #{s.$surface-muted};
     --ap-border-color: #{s.$border-color};
     --ap-text-color: #{s.$text-color};
     --ap-text-muted: #{s.$text-muted};
+    --ap-text-quiet: #{s.$text-quiet};
     --ap-link-color: #{s.$link-color};
+    --ap-link-hover-brightness: #{link-hover(s.$link-color)};
     --ap-focus-ring-color: #{s.$focus-ring-color};
+    --ap-control-accent: #{s.$control-accent};
+    --ap-control-accent-contrast: #{f.contrast-color(s.$control-accent)};
+    --ap-control-border: #{s.$control-border};
+    --ap-selected-bg: #{s.$selected-bg};
+    --ap-field-readonly-bg: #{s.$field-readonly-bg};
+    --ap-field-error: var(--ap-danger);
+    --ap-field-error-text: var(--ap-danger-700);
+    --ap-switch-off: #{s.$switch-off};
+    --ap-switch-knob: #{s.$switch-knob};
+    --ap-backdrop: #{s.$backdrop};
+
+    // What draws the edges: light and shadow rather than borders.
+    --ap-edge: var(--ap-text-color);
+    --ap-edge-strength: 20%;
+    --ap-shade: var(--ap-text-color);
+    --ap-shade-strength: 16%;
+    --ap-glow: rgb(255 255 255 / 0.9);
+    --ap-field-shadow:
+        0 0 0 0.5px color-mix(in srgb, var(--ap-edge) var(--ap-edge-strength), transparent),
+        0 1px 1.5px color-mix(in srgb, var(--ap-shade) var(--ap-shade-strength), transparent),
+        inset 0 0.5px 0 var(--ap-glow);
+    --ap-field-shadow-hover:
+        0 0 0 0.5px color-mix(in srgb, var(--ap-edge) 34%, transparent),
+        0 1px 2px color-mix(in srgb, var(--ap-shade) 20%, transparent),
+        inset 0 0.5px 0 var(--ap-glow);
+    --ap-card-shadow:
+        0 0 0 0.5px color-mix(in srgb, var(--ap-edge) 14%, transparent),
+        0 1px 2px color-mix(in srgb, var(--ap-shade) 7%, transparent);
+    --ap-overlay-shadow:
+        0 0 0 0.5px color-mix(in srgb, var(--ap-edge) 16%, transparent),
+        0 10px 24px color-mix(in srgb, var(--ap-shade) 16%, transparent);
+    // The 2px of air of a focus ring take the colour of what is behind it.
+    --ap-focus-gap: var(--ap-body-bg);
+    --ap-scrollbar: color-mix(in srgb, var(--ap-edge) 26%, transparent);
+    --ap-scrollbar-hover: color-mix(in srgb, var(--ap-edge) 45%, transparent);
+
+    --ap-topbar-bg: #{s.$topbar-bg};
+    --ap-topbar-color: #{s.$topbar-color};
+    --ap-topbar-border-color: #{s.$topbar-border-color};
 
     --ap-sidebar-bg: #{s.$sidebar-bg};
     --ap-sidebar-fg: #{s.$sidebar-fg};
     --ap-sidebar-fg-active: #{s.$sidebar-fg-active};
     --ap-sidebar-heading-color: #{s.$sidebar-heading-color};
     --ap-sidebar-hover-bg: #{f.mix(s.$sidebar-fg-active, s.$sidebar-bg, 8%)};
-    --ap-sidebar-active-bg: #{f.mix(s.$sidebar-fg-active, s.$sidebar-bg, 14%)};
+    --ap-sidebar-active-bg: #{f.mix(s.$sidebar-fg-active, s.$sidebar-bg, 15%)};
     --ap-sidebar-border-color: #{f.mix(s.$sidebar-fg-active, s.$sidebar-bg, 12%)};
+    --ap-sidebar-divider: color-mix(in srgb, var(--ap-sidebar-fg-active) 85%, transparent);
     --ap-sidebar-accent: #{s.$sidebar-accent};
+    --ap-sidebar-breakpoint: #{f.breakpoint(s.$sidebar-breakpoint)};
 
     --ap-font-family-base: #{s.$font-family-base};
     --ap-font-family-heading: #{s.$font-family-heading};
@@ -60,6 +130,9 @@
         --ap-radius-#{$name}: #{$radius};
     }
 
+    --ap-card-radius: #{s.$card-radius};
+    --ap-toast-radius: #{s.$toast-radius};
+
     @each $name, $shadow in s.$shadows {
         --ap-shadow-#{$name}: #{$shadow};
     }
@@ -71,9 +144,85 @@
     --ap-transition-duration: #{s.$transition-duration};
     --ap-transition-easing: #{s.$transition-easing};
 
+    --ap-field-height: #{s.$field-height};
+    --ap-field-line-height: #{s.$field-line-height};
+    --ap-field-font-size: #{s.$field-font-size};
+    --ap-field-inset: #{s.$field-inset};
+    --ap-field-gap: #{s.$field-gap};
+
     --ap-sidebar-width: #{s.$sidebar-width};
     --ap-topbar-height: #{s.$topbar-height};
+    --ap-topbar-logo-height: #{s.$topbar-logo-height};
     --ap-content-max-width: #{s.$content-max-width};
     --ap-content-padding-x: #{s.$content-padding-x};
     --ap-grid-gap: #{s.$grid-gap};
+}
+
+@include m.down('md') {
+    :root {
+        --ap-field-height: #{s.$field-height-small-screens};
+        --ap-field-line-height: #{s.$field-line-height-small-screens};
+        --ap-field-font-size: #{s.$field-font-size-small-screens};
+    }
+}
+
+// The dark theme, set on <html> by the panel before the page is painted. Only on
+// screen: what is printed stays light.
+@media screen {
+    :root[data-ap-theme='dark'] {
+        color-scheme: dark;
+
+        $surface: map.get($dark, 'surface');
+
+        @each $name, $light in f.theme-colors() {
+            $color: map.get($dark, $name);
+            $on: map.get($dark, '#{$name}-contrast');
+
+            --ap-#{$name}-hover: #{f.hover-color($color, $on)};
+
+            @each $step, $amount in f.$shade-steps {
+                --ap-#{$name}-#{$step}: #{f.dark-shade($color, $step, $surface)};
+            }
+        }
+
+        // Chart series: the app's colors lifted off the dark surface, or derived.
+        $series: ();
+
+        @if list.length(s.$chart-colors) > 0 {
+            @each $color in s.$chart-colors {
+                $series: list.append($series, d.readable($color, $surface, 3), comma);
+            }
+        } @else {
+            $series: (
+                map.get($dark, 'primary'),
+                map.get($dark, 'accent'),
+                d.mix(map.get($dark, 'primary'), $surface, 60%),
+                map.get($dark, 'secondary'),
+                d.mix(map.get($dark, 'accent'), $surface, 65%),
+                map.get($dark, 'info'),
+                map.get($dark, 'success'),
+                d.mix(map.get($dark, 'secondary'), $surface, 60%)
+            );
+        }
+
+        @for $i from 1 through list.length($series) {
+            --ap-chart-#{$i}: #{list.nth($series, $i)};
+        }
+
+        --ap-link-hover-brightness: 0.85;
+        --ap-edge-strength: 16%;
+        --ap-shade-strength: 30%;
+        --ap-glow: color-mix(in srgb, var(--ap-text-color) 9%, transparent);
+        --ap-sidebar-hover-bg: #{f.mix(map.get($dark, 'sidebar-fg-active'), map.get($dark, 'sidebar-bg'), 8%)};
+        --ap-sidebar-active-bg: #{f.mix(map.get($dark, 'sidebar-fg-active'), map.get($dark, 'sidebar-bg'), 15%)};
+        --ap-sidebar-border-color: #{f.mix(map.get($dark, 'sidebar-fg-active'), map.get($dark, 'sidebar-bg'), 12%)};
+        --ap-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+        --ap-shadow-md: 0 1px 3px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.35);
+        --ap-shadow-lg: 0 12px 24px -4px rgb(0 0 0 / 0.55), 0 4px 8px -2px rgb(0 0 0 / 0.35);
+
+        // Last, so that every value of the dark theme, given or derived, wins.
+        @each $name, $value in $dark {
+            --ap-#{$name}: #{$value};
+        }
+    }
 }

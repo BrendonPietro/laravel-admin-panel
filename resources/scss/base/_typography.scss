@@ -38,9 +38,20 @@ h6 {
     font-size: f.token('font-size-base');
 }
 
+// No underline, hover included.
 a {
     color: f.token('link-color');
-    text-underline-offset: 0.15em;
+    text-decoration: none;
+}
+
+// A link with no class of its own, in running text or in a cell: told apart by
+// its weight, and it changes brightness under the pointer.
+a:where(:not([class])) {
+    font-weight: f.token('font-weight-semibold');
+
+    &:hover {
+        @include m.link-hover;
+    }
 }
 
 code,

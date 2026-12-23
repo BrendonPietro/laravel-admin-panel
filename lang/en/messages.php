@@ -8,6 +8,8 @@ return [
     'main_navigation' => 'Main navigation',
     'open_menu' => 'Open menu',
     'close_menu' => 'Close menu',
+    'dark_mode' => 'Dark mode',
+    'light_mode' => 'Light mode',
     'breadcrumbs' => 'Breadcrumbs',
     'welcome_title' => 'Welcome, :name',
     'welcome_guest' => 'Welcome',

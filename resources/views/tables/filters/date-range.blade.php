@@ -4,11 +4,15 @@
     <div class="ap-table-date-range__inputs">
         <div class="ap-field">
             <label class="ap-field__hint" for="{{ $id }}-from">{{ __('admin-panel::messages.table_date_from') }}</label>
-            <input type="date" class="ap-input" id="{{ $id }}-from" wire:model.live.blur="{{ $model }}.from">
+            <div class="ap-control ap-control--date">
+                <input type="date" class="ap-input" id="{{ $id }}-from" wire:model.live.blur="{{ $model }}.from">
+            </div>
         </div>
         <div class="ap-field">
             <label class="ap-field__hint" for="{{ $id }}-until">{{ __('admin-panel::messages.table_date_until') }}</label>
-            <input type="date" class="ap-input" id="{{ $id }}-until" wire:model.live.blur="{{ $model }}.until">
+            <div class="ap-control ap-control--date">
+                <input type="date" class="ap-input" id="{{ $id }}-until" wire:model.live.blur="{{ $model }}.until">
+            </div>
         </div>
     </div>
     @if ($filter->getShortcuts() !== [])
