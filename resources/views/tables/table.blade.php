@@ -308,7 +308,7 @@
                             @php($sorted = $sortColumn === $column->name)
                             <th
                                 scope="col"
-                                class="ap-table__cell--{{ $column->align() }}"
+                                class="{{ $column->cellClass() }}"
                                 @if ($column->isSortable()) aria-sort="{{ $sorted ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}" @endif
                             >
                                 @if ($column->isSortable())
@@ -343,7 +343,7 @@
                                 </td>
                             @endif
                             @foreach ($columns as $column)
-                                <td class="ap-table__cell--{{ $column->align() }}" data-label="{{ $column->label() }}">{{ $column->render($record) }}</td>
+                                <td class="{{ $column->cellClass() }}" data-label="{{ $column->label() }}">{{ $column->render($record) }}</td>
                             @endforeach
                             @if ($hasActions)
                                 <td class="ap-table__actions">

@@ -20,3 +20,4 @@ package only ships in a new major version.
 - `SearchSelectFilter`: a filter searched on the server, without sending the whole list; the
   `<x-admin-panel::select>` takes `remote-search` in Livewire forms.
 - `TableComponent::searchPlaceholder()` and `defaultSortLabel()`.
+- `Column::nowrap()`.

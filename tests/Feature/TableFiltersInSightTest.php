@@ -96,6 +96,12 @@ class TableFiltersInSightTest extends TestCase
             ->assertDontSee('Clear filters');
     }
 
+    public function test_a_column_can_stay_on_one_line(): void
+    {
+        Livewire::test(FiltersInSightProductsTable::class)
+            ->assertSeeHtml('<td class="ap-table__cell--start ap-table__cell--nowrap" data-label="Name">');
+    }
+
     public function test_other_tables_keep_the_filters_behind_the_button(): void
     {
         Livewire::test(ProductsTable::class)

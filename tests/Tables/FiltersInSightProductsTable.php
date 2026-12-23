@@ -2,6 +2,7 @@
 
 namespace BrendonPietro\AdminPanel\Tests\Tables;
 
+use BrendonPietro\AdminPanel\Tables\Column;
 use BrendonPietro\AdminPanel\Tables\Filters\DateRangeFilter;
 use BrendonPietro\AdminPanel\Tables\Filters\SearchSelectFilter;
 use BrendonPietro\AdminPanel\Tables\Filters\SelectFilter;
@@ -13,6 +14,11 @@ use BrendonPietro\AdminPanel\Tables\Filters\SelectFilter;
 class FiltersInSightProductsTable extends ProductsTable
 {
     protected bool $filtersInSight = true;
+
+    protected function columns(): array
+    {
+        return [Column::make('name', 'Name')->searchable()->sortable()->nowrap(), Column::make('price', 'Price')->money('$')];
+    }
 
     protected function searchPlaceholder(): string
     {
