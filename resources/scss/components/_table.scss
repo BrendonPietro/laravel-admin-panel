@@ -372,6 +372,81 @@
     gap: f.space('2');
 }
 
+.ap-table-date-range__shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: f.space('1');
+    margin-block-start: f.space('1');
+
+    [aria-pressed='true'] {
+        border-color: f.token('primary');
+        background: f.token('primary-50');
+        color: f.token('primary-700');
+        font-weight: f.token('font-weight-semibold');
+    }
+}
+
+// Filters always in sight (TableComponent::$filtersInSight) ------------------------
+
+.ap-table-filterbar {
+    display: flex;
+    flex-direction: column;
+    gap: f.space('2');
+    padding: f.space('3') f.space('4') f.space('4');
+    border-block-start: 1px solid f.token('border-color');
+}
+
+.ap-table-filterbar__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    align-items: start;
+    gap: f.space('3');
+
+    @include m.down('md') {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.ap-table-filterbar__item {
+    min-width: 0;
+}
+
+// A date range holds two date fields side by side.
+.ap-table-filterbar__item--wide {
+    grid-column: span 2;
+
+    @include m.down('md') {
+        grid-column: auto;
+    }
+}
+
+.ap-table-filterbar__item--secondary {
+    @include m.down('md') {
+        &:not(.is-shown) {
+            display: none;
+        }
+    }
+}
+
+.ap-table-filterbar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: f.space('2');
+}
+
+// Only "More filters" inside: nothing to show from tablets up.
+.ap-table-filterbar__actions--phones {
+    @include m.up('md') {
+        display: none;
+    }
+}
+
+.ap-table-filterbar__more {
+    @include m.up('md') {
+        display: none;
+    }
+}
+
 .ap-table-chips {
     display: flex;
     flex-wrap: wrap;

@@ -12,6 +12,10 @@
     'multiple' => false,
     // Typeahead list instead of the native select (always on for multiple).
     'searchable' => false,
+    // In a Livewire component, a searchable select that asks the server for its
+    // options: [method, ...arguments]; the method gets what was typed as its last
+    // argument. `options` then holds only the ones already chosen.
+    'remoteSearch' => null,
     'required' => false,
     'inputClass' => null,
 ])
@@ -23,7 +27,7 @@
     $options = Field::options($options);
     $selected = Field::selectedValues($field->value($value));
     $placeholderText = $placeholder === false ? null : ($placeholder ?? __('admin-panel::messages.select_placeholder'));
-    $custom = $multiple || $searchable;
+    $custom = $multiple || $searchable || $remoteSearch !== null;
 @endphp
 
 <x-admin-panel::field :field="$field" :label="$label" :hint="$hint" :required="$required" :class="$attributes->get('class')">
@@ -53,6 +57,7 @@
                 multiple: @js((bool) $multiple),
                 placeholder: @js($placeholderText ?? ''),
                 removeLabel: @js(__('admin-panel::messages.remove_option', ['label' => ':label'])),
+                remote: @js($remoteSearch),
             })"
             x-on:click.outside="close()"
             x-on:focusout="onFocusOut($event)"
@@ -157,7 +162,10 @@
                         <span x-text="option.label"></span>
                     </li>
                 </template>
-                <li class="ap-combobox__empty" role="presentation" x-show="filtered.length === 0">{{ __('admin-panel::messages.no_results') }}</li>
+                <li class="ap-combobox__empty" role="presentation" x-show="filtered.length === 0 && ! searching">{{ __('admin-panel::messages.no_results') }}</li>
+                @if ($remoteSearch !== null)
+                    <li class="ap-combobox__empty" role="status" x-show="searching">{{ __('admin-panel::messages.searching') }}</li>
+                @endif
             </ul>
         </div>
     @endif

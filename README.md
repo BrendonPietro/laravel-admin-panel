@@ -991,6 +991,27 @@ class ProductsTable extends TableComponent
 
 **Filters.** `SelectFilter` (`multiple()`, `searchable()`), `BooleanFilter` (all / yes / no, `labels()` to rename) and `DateRangeFilter` (from / until, inclusive). They filter the column with their name; use `column()` for another one, or `query(fn (Builder $query, $value) => …)` for anything else. Active filters show as chips the user can remove.
 
+**Filters in sight.** By default the filters wait behind the "Filters" button. A table with `$filtersInSight` shows them above the rows at all times, with a "Clear filters" button (it clears the search too) while the list is filtered. On phones, mark the filters that stay in sight with `primary()`; the others go under "More filters" (with none marked, all of them stay).
+
+```php
+protected bool $filtersInSight = true;
+
+protected function filters(): array
+{
+    return [
+        DateRangeFilter::make('delivery_date', __('orders.delivery_date'))->shortcuts()->primary(),
+        SelectFilter::make('status', __('orders.status'))->options(OrderStatus::options())->primary(),
+        SearchSelectFilter::make('customer', __('orders.customer'))->column('customer_id')
+            ->search(fn (string $term) => Customer::query()->whereLike('name', "%{$term}%")->orderBy('name')->limit(20)->pluck('name', 'id'))
+            ->selectedLabel(fn (string $id) => Customer::query()->whereKey($id)->value('name')),
+    ];
+}
+```
+
+`shortcuts()` adds "Today", "This week" and "This month" buttons to a date range (weeks start on Monday; `weekStartsOn:` changes it); the one in use clears the range. `SearchSelectFilter` is for long lists: `search()` returns the options for what was typed (`''` when the list opens, at most `limit()`, 20 by default), and only the chosen option is sent with the page. `selectedLabel()` also checks the value that comes in the URL: when it returns null, the filter is ignored. The same remote search works in any Livewire form with `<x-admin-panel::select searchable :remote-search="['method', 'argument']" …>`.
+
+`searchPlaceholder()` says what the search looks for. A table whose default order is not one column (no `$defaultSort`, the order set in `filteredQuery()`) can name it with `defaultSortLabel()`, offered in the sort select of small screens.
+
 **Actions.** Row actions are links (`url()`) or server actions (`handle()`); `confirm()` asks first (the delete texts are the default for `danger()` actions; the message, title and button may be closures that receive the row's record, e.g. `->confirm(fn (Product $product) => __('products.delete_confirm', ['name' => $product->name]))`), and `visible()` hides them per row. Server actions reload the record through `query()` and check `visible()` again before running, so the table's query is the scope of everything it can touch. Bulk actions receive the selected records (or every record matching the search and filters, when the user selects them all) loaded the same way. `headerActions()` adds links to the toolbar and to the empty state.
 
 **State.** Search (`q`), sort (`sort`, `dir`), filters, page and rows per page (`per_page`) live in the URL, so a filtered list can be bookmarked or shared; values that do not match the declared columns and filters are dropped. Other settings: `$defaultSort`, `$defaultDirection`, `$perPageOptions` (the first is the default), `label()` (accessible name), `emptyStateTitle()`, `emptyStateDescription()` and `emptyStateIcon()`. `filteredQuery()` returns the query with the current search, filters and sort (see [Table exports](#table-exports)). Use one table per page (the URL keys are shared).

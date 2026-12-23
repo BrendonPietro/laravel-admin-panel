@@ -612,3 +612,58 @@ test('the Livewire repeater sends the row actions with the row key', async () =>
     assert.deepEqual(calls, [['add', 'items'], ['move', 'items', 'b', -1], ['remove', 'items', 'a']]);
     assert.equal(repeater.announcement, 'Removed');
 });
+
+test('a remote select asks the server, keeps the latest answer and remembers the chosen name', async () => {
+    const Alpine = fakeAlpine();
+    registerFormComponents(Alpine);
+
+    const asked = [];
+    const answers = [];
+    const select = { options: [], selectedOptions: [], add(option) { this.options.push(option); }, dispatchEvent() {}, addEventListener() {} };
+    const previous = globalThis.Option;
+    globalThis.Option = class {
+        constructor(text, value) {
+            Object.assign(this, { text, value, selected: false });
+        }
+    };
+
+    try {
+        const remote = await component(Alpine, 'apSelect', [{ options: [], multiple: false, placeholder: '', removeLabel: '', remote: ['search', 'customer'] }], { select });
+        remote.$wire = {
+            search: (...args) => {
+                asked.push(args);
+
+                return new Promise((resolve) => answers.push(resolve));
+            },
+        };
+        const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+        remote.fetch('a', 0);
+        await pause();
+        remote.fetch('an', 0);
+        await pause();
+
+        // The older search answers last: dropped.
+        answers[1]([{ value: '2', label: 'Ana' }]);
+        answers[0]([{ value: '1', label: 'Alan' }]);
+        await pause();
+
+        assert.deepEqual(asked, [['customer', 'a'], ['customer', 'an']]);
+        assert.deepEqual(remote.filtered.map((option) => option.label), ['Ana']);
+        assert.equal(remote.searching, false);
+
+        remote.choose(remote.filtered[0]);
+        assert.deepEqual(select.options.map((option) => [option.value, option.selected]), [['2', true]]);
+
+        // Another search replaces the list; the chosen one keeps its name.
+        remote.fetch('z', 0);
+        await pause();
+        answers[2]([]);
+        await pause();
+
+        assert.equal(remote.labelOf('2'), 'Ana');
+        assert.equal(remote.inputText(), 'Ana');
+    } finally {
+        globalThis.Option = previous;
+    }
+});

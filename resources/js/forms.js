@@ -387,6 +387,8 @@ export function registerFormComponents(Alpine) {
     }));
 
     // Searchable single or multiple select (combobox + listbox) over a hidden native select.
+    // With config.remote ([method, ...arguments] of the Livewire component), the options
+    // come from the server for what is typed, and config.options are the ones chosen.
     Alpine.data('apSelect', (config) => ({
         options: config.options,
         multiple: config.multiple,
@@ -395,8 +397,47 @@ export function registerFormComponents(Alpine) {
         open: false,
         active: -1,
         modelEffect: null,
+        searching: false,
+        // value => label of every option seen: the chosen one keeps its name after another search.
+        labels: {},
+        timer: null,
+        requests: 0,
+
+        remember(options) {
+            options.forEach((option) => {
+                this.labels[option.value] = option.label;
+            });
+        },
+
+        // Asks the server, waiting for a pause in the typing; a late answer to an
+        // older search is dropped.
+        fetch(text, delay = 250) {
+            const request = ++this.requests;
+
+            clearTimeout(this.timer);
+            this.searching = true;
+            // Enter doesn't pick an option of the previous search.
+            this.active = -1;
+            this.timer = setTimeout(async () => {
+                const [method, ...args] = config.remote;
+                let options = null;
+
+                try {
+                    options = await this.$wire[method](...args, text);
+                } finally {
+                    if (request === this.requests) {
+                        this.searching = false;
+                        this.options = options ?? [];
+                        this.remember(this.options);
+                        this.active = this.options.length ? 0 : -1;
+                    }
+                }
+            }, delay);
+        },
 
         init() {
+            this.remember(this.options);
+
             this.$nextTick(() => {
                 this.read();
 
@@ -412,6 +453,7 @@ export function registerFormComponents(Alpine) {
 
         destroy() {
             release(this.modelEffect);
+            clearTimeout(this.timer);
         },
 
         read() {
@@ -421,6 +463,15 @@ export function registerFormComponents(Alpine) {
         },
 
         write() {
+            // A value found on the server is not in the native select yet.
+            if (config.remote) {
+                const known = Array.from(this.$refs.select.options).map((option) => option.value);
+
+                this.selected
+                    .filter((value) => !known.includes(value))
+                    .forEach((value) => this.$refs.select.add(new Option(this.labelOf(value), value)));
+            }
+
             Array.from(this.$refs.select.options).forEach((option) => {
                 option.selected = option.value === '' ? this.selected.length === 0 : this.selected.includes(option.value);
             });
@@ -433,11 +484,12 @@ export function registerFormComponents(Alpine) {
         get filtered() {
             const query = normalize(this.query);
 
-            return query === '' ? this.options : this.options.filter((option) => optionMatches(option, this.query));
+            // The server already answered for what was typed.
+            return config.remote || query === '' ? this.options : this.options.filter((option) => optionMatches(option, this.query));
         },
 
         labelOf(value) {
-            return this.options.find((option) => option.value === value)?.label ?? value;
+            return this.labels[value] ?? this.options.find((option) => option.value === value)?.label ?? value;
         },
 
         removeLabelFor(value) {
@@ -482,6 +534,10 @@ export function registerFormComponents(Alpine) {
             this.query = '';
             this.active = Math.max(0, this.filtered.findIndex((option) => this.isSelected(option.value)));
             this.$nextTick(() => this.scrollToActive());
+
+            if (config.remote) {
+                this.fetch('', 0);
+            }
         },
 
         close() {
@@ -499,6 +555,13 @@ export function registerFormComponents(Alpine) {
         search(text) {
             this.query = text;
             this.open = true;
+
+            if (config.remote) {
+                this.fetch(text);
+
+                return;
+            }
+
             this.active = this.filtered.length ? 0 : -1;
         },
 
