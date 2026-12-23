@@ -13,7 +13,8 @@ use RuntimeException;
 /**
  * Reads the first sheet of an .xlsx file or a .csv file row by row, without
  * loading it all in memory. CSV separator (; , tab) and encoding (UTF-8 or
- * Windows-1252/Latin-1, as saved by Excel) are detected.
+ * Windows-1252/Latin-1, as saved by Excel) are detected. An .xlsx that says it
+ * is larger than Excel allows is refused (XlsxLimits).
  */
 final class SpreadsheetReader
 {
@@ -50,9 +51,15 @@ final class SpreadsheetReader
      * cell values. Empty rows are skipped but keep the numbering.
      *
      * @return Generator<int, list<mixed>>
+     *
+     * @throws UnreadableSpreadsheet
      */
     public function rows(): Generator
     {
+        if ($this->format === 'xlsx') {
+            XlsxLimits::check($this->path);
+        }
+
         $reader = $this->reader();
         $reader->open($this->path);
 
