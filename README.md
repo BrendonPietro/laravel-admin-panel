@@ -991,10 +991,10 @@ class ProductsTable extends TableComponent
 
 **Filters.** `SelectFilter` (`multiple()`, `searchable()`), `BooleanFilter` (all / yes / no, `labels()` to rename) and `DateRangeFilter` (from / until, inclusive). They filter the column with their name; use `column()` for another one, or `query(fn (Builder $query, $value) => …)` for anything else. Active filters show as chips the user can remove.
 
-**Filters in sight.** By default the filters wait behind the "Filters" button. A table with `$filtersInSight` shows them above the rows at all times, with a "Clear filters" button (it clears the search too) while the list is filtered. On phones, mark the filters that stay in sight with `primary()`; the others go under "More filters" (with none marked, all of them stay).
+**Filters in sight.** By default the filters wait behind the "Filters" button. A table with `$filtersInSight` (or every table, with `admin-panel.tables.filters_in_sight`) shows them above the rows at all times, with a "Clear filters" button (it clears the search too) while the list is filtered. On phones, mark the filters that stay in sight with `primary()`; the others go under "More filters" (with none marked, all of them stay).
 
 ```php
-protected bool $filtersInSight = true;
+protected ?bool $filtersInSight = true; // null follows the config
 
 protected function filters(): array
 {

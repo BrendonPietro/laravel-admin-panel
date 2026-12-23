@@ -88,9 +88,10 @@ abstract class TableComponent extends Component
 
     /**
      * Shows the filters above the table at all times, instead of behind the
-     * "Filters" button. See Filter::primary() for phones.
+     * "Filters" button; null follows admin-panel.tables.filters_in_sight. See
+     * Filter::primary() for phones.
      */
-    protected bool $filtersInSight = false;
+    protected ?bool $filtersInSight = null;
 
     /** Column sorted when the user has not chosen one. */
     protected ?string $defaultSort = null;
@@ -785,7 +786,7 @@ abstract class TableComponent extends Component
             'pagePartiallySelected' => array_intersect($keys, $this->selected) !== [] && array_diff($keys, $this->selected) !== [],
             'selectedCount' => $this->selectsAllMatching ? $records->total() : count($this->selected),
             'isFiltered' => $this->searchTerm() !== '' || $activeFilters !== [],
-            'filtersInSight' => $this->filtersInSight,
+            'filtersInSight' => $this->filtersInSight ?? (bool) config('admin-panel.tables.filters_in_sight'),
             'searchPlaceholder' => $this->searchPlaceholder(),
             'defaultSortLabel' => $this->defaultSortLabel(),
             'perPageOptions' => $this->perPageOptions,

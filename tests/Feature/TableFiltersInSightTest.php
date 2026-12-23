@@ -4,6 +4,7 @@ namespace BrendonPietro\AdminPanel\Tests\Feature;
 
 use BrendonPietro\AdminPanel\Tables\Filters\DateRangeFilter;
 use BrendonPietro\AdminPanel\Tests\Tables\Category;
+use BrendonPietro\AdminPanel\Tests\Tables\FiltersBehindTheButtonProductsTable;
 use BrendonPietro\AdminPanel\Tests\Tables\FiltersInSightProductsTable;
 use BrendonPietro\AdminPanel\Tests\Tables\Product;
 use BrendonPietro\AdminPanel\Tests\Tables\ProductsTable;
@@ -107,6 +108,18 @@ class TableFiltersInSightTest extends TestCase
         Livewire::test(ProductsTable::class)
             ->assertSeeHtml('x-on:click="filtersOpen')
             ->assertDontSeeHtml('ap-table-filterbar');
+    }
+
+    public function test_the_config_puts_every_table_s_filters_in_sight(): void
+    {
+        config(['admin-panel.tables.filters_in_sight' => true]);
+
+        Livewire::test(ProductsTable::class)
+            ->assertSeeHtml('class="ap-table-filterbar"')
+            ->assertDontSeeHtml('x-on:click="filtersOpen');
+
+        // A table may still say no.
+        Livewire::test(FiltersBehindTheButtonProductsTable::class)->assertDontSeeHtml('ap-table-filterbar');
     }
 
     public function test_filters_not_primary_wait_under_more_filters_on_phones(): void

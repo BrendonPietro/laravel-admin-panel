@@ -285,6 +285,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tables
+    |--------------------------------------------------------------------------
+    |
+    | `filters_in_sight` shows the filters of every table above the rows at all
+    | times, instead of behind the "Filters" button (the package's own screens
+    | too). A table says otherwise with its `$filtersInSight` property.
+    |
+    */
+
+    'tables' => [
+        'filters_in_sight' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Forms
     |--------------------------------------------------------------------------
     |
