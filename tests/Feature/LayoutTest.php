@@ -160,6 +160,45 @@ class LayoutTest extends TestCase
             ->assertDontSee('ap-auth__logo--sign-in', false);
     }
 
+    public function test_app_icons_are_in_the_head_of_panel_and_sign_in_screens(): void
+    {
+        config(['admin-panel.brand.app_icons' => [
+            'favicon' => 'brand/favicon.ico',
+            'png' => [16 => 'brand/icon-16.png', 32 => 'brand/icon-32.png'],
+            'apple_touch' => 'brand/apple-touch-icon.png',
+            'manifest' => 'brand/manifest.webmanifest',
+            'theme_color' => '#aabbcc',
+        ]]);
+
+        $tags = [
+            '<link rel="icon" href="'.asset('brand/favicon.ico').'">',
+            '<link rel="icon" type="image/png" sizes="16x16" href="'.asset('brand/icon-16.png').'">',
+            '<link rel="icon" type="image/png" sizes="32x32" href="'.asset('brand/icon-32.png').'">',
+            '<link rel="apple-touch-icon" href="'.asset('brand/apple-touch-icon.png').'">',
+            '<link rel="manifest" href="'.asset('brand/manifest.webmanifest').'">',
+            '<meta name="theme-color" content="#aabbcc">',
+        ];
+
+        $this->get('/admin')->assertOk()->assertSeeInOrder($tags, false);
+
+        Auth::forgetUser();
+
+        $this->get('/admin/login')->assertOk()->assertSeeInOrder($tags, false);
+    }
+
+    public function test_no_icon_tags_without_the_option(): void
+    {
+        foreach ([config('admin-panel.brand.app_icons'), null] as $icons) {
+            config(['admin-panel.brand.app_icons' => $icons]);
+
+            $this->get('/admin')
+                ->assertOk()
+                ->assertDontSee('rel="icon"', false)
+                ->assertDontSee('rel="manifest"', false)
+                ->assertDontSee('theme-color', false);
+        }
+    }
+
     public function test_breadcrumbs_component_can_skip_home(): void
     {
         $html = Blade::render('<x-admin-panel::breadcrumbs :items="[[\'label\' => \'Orders\', \'url\' => \'/orders\'], \'Edit\']" :home="false" />');

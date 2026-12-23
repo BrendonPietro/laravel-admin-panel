@@ -12,3 +12,5 @@ package only ships in a new major version.
   for the `users.username` column and for users without an e-mail. Off by default.
 - `admin-panel.brand.sign_in_logo`: a logo for the sign-in screens only, shown larger than the
   sidebar's `brand.logo`.
+- `admin-panel.brand.app_icons`: favicon, PNG icons, Apple touch icon, web app manifest and theme
+  color in the head of every panel screen, also available as `<x-admin-panel::app-icons />`.

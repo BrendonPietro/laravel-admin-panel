@@ -218,12 +218,24 @@ return [
     | `logo` (e.g. the full logo with its tagline, too tall for the sidebar).
     | When null, the sign-in screens show `logo`, or the name.
     |
+    | `app_icons` are the icons of the browser tab and of a phone's home
+    | screen (URLs or paths in the public directory); what is left null gets
+    | no tag. `png` maps a size in pixels to its file, `manifest` is a web app
+    | manifest (where the 192, 512 and maskable icons are listed).
+    |
     */
 
     'brand' => [
         'name' => env('ADMIN_PANEL_NAME', env('APP_NAME', 'Laravel')),
         'logo' => null,
         'sign_in_logo' => null,
+        'app_icons' => [
+            'favicon' => null,      // favicon.ico
+            'png' => [],            // [16 => 'icons/icon-16.png', 32 => 'icons/icon-32.png']
+            'apple_touch' => null,  // 180 × 180
+            'manifest' => null,
+            'theme_color' => null,
+        ],
     ],
 
     /*

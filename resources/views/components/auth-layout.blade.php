@@ -22,6 +22,8 @@
 
     <title>{{ $title }} · {{ $brand['name'] }}</title>
 
+    <x-admin-panel::app-icons />
+
     @vite(config('admin-panel.vite.entries'), config('admin-panel.vite.build_directory'))
     @livewireStyles
 </head>
