@@ -129,17 +129,12 @@ final class SpreadsheetReader
     private function reader(): ReaderInterface
     {
         if ($this->format === 'xlsx') {
-            $options = new XlsxOptions;
-            $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
-
-            return new XlsxReader($options);
+            return new XlsxReader(new XlsxOptions(SHOULD_PRESERVE_EMPTY_ROWS: true));
         }
 
-        $options = new CsvOptions;
-        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
-        [$options->FIELD_DELIMITER, $options->ENCODING] = self::sniffCsv($this->path);
+        [$delimiter, $encoding] = self::sniffCsv($this->path);
 
-        return new CsvReader($options);
+        return new CsvReader(new CsvOptions(SHOULD_PRESERVE_EMPTY_ROWS: true, FIELD_DELIMITER: $delimiter, ENCODING: $encoding));
     }
 
     /**

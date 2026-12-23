@@ -182,8 +182,8 @@ class ImportTest extends TestCase
         $this->assertSame(['Active', 'Yes or No', 'No', 'Yes', ''], $instructions[5]);
         $this->assertSame(['Available on', 'Date (mm/dd/yyyy)', 'No', '03/05/2026', ''], $instructions[6]);
         $this->assertSame(['Kind', 'One of: Goods, Service', 'No', '', ''], $instructions[7]);
-        $this->assertContains(['• Rows with a Code that already exists update that record; the others are created.'], $instructions);
-        $this->assertContains(['• When a row updates a record, blank cells keep what the record already has.'], $instructions);
+        $this->assertContains('• Rows with a Code that already exists update that record; the others are created.', array_column($instructions, 0));
+        $this->assertContains('• When a row updates a record, blank cells keep what the record already has.', array_column($instructions, 0));
     }
 
     public function test_template_follows_the_locale(): void

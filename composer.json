@@ -10,7 +10,7 @@
         }
     ],
     "require": {
-        "php": "^8.3",
+        "php": "^8.4",
         "dompdf/dompdf": "^3.1",
         "illuminate/auth": "^13.0",
         "illuminate/console": "^13.0",
@@ -25,7 +25,7 @@
         "illuminate/view": "^13.0",
         "laravel/fortify": "^1.44",
         "livewire/livewire": "^4.4",
-        "openspout/openspout": "^4.28"
+        "openspout/openspout": "^5.16.1"
     },
     "require-dev": {
         "laravel/pint": "^1.0",
