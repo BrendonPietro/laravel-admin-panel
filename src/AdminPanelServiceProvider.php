@@ -9,6 +9,7 @@ use BrendonPietro\AdminPanel\Audit\AuditRegistry;
 use BrendonPietro\AdminPanel\Audit\SecurityEvents;
 use BrendonPietro\AdminPanel\Auth\AccountSecurity;
 use BrendonPietro\AdminPanel\Auth\AttemptWithUsername;
+use BrendonPietro\AdminPanel\Auth\PrivateLoginRateLimiter;
 use BrendonPietro\AdminPanel\Auth\RedirectIfTwoFactorAuthenticatable;
 use BrendonPietro\AdminPanel\Auth\ResetUserPassword;
 use BrendonPietro\AdminPanel\Auth\Responses\FailedTwoFactorLoginResponse;
@@ -74,6 +75,7 @@ use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -210,6 +212,10 @@ class AdminPanelServiceProvider extends ServiceProvider
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, PasswordResetLinkResponse::class);
         $this->app->bind(PasswordResetResponseContract::class, PasswordResetResponse::class);
         $this->app->bind(FailedPasswordResetResponse::class, PasswordResetResponse::class);
+        if (AccountSecurity::enabled()) {
+            $this->app->bind(LoginRateLimiter::class, PrivateLoginRateLimiter::class);
+        }
+
         $this->app->singleton(ResetsUserPasswords::class, ResetUserPassword::class);
         $this->app->scoped(RedirectsIfTwoFactorAuthenticatable::class, RedirectIfTwoFactorAuthenticatable::class);
 

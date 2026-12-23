@@ -14,6 +14,7 @@ use BrendonPietro\AdminPanel\Livewire\Security\UserPassword;
 use BrendonPietro\AdminPanel\Models\AuditLog;
 use BrendonPietro\AdminPanel\Tests\Auth\User;
 use BrendonPietro\AdminPanel\Tests\TestCase;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Support\Facades\Artisan;
@@ -541,6 +542,13 @@ class AccountSecurityTest extends TestCase
 
     public function test_locks_are_logged_once_and_what_was_typed_is_not(): void
     {
+        Schema::create('cache', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration');
+        });
+        config(['cache.default' => 'database', 'cache.stores.database.connection' => 'testing']);
+        $this->app->forgetInstance(RateLimiter::class);
         $user = $this->person();
 
         foreach ([static::LOGIN, 'my-secret-password'] as $login) {
@@ -555,6 +563,8 @@ class AccountSecurityTest extends TestCase
         $this->assertNull($this->last('login_failed')->auditable_label);
         $this->assertSecretIsNowhere('my-secret-password');
         $this->assertSecretIsNowhere('wrong-horse');
+        $this->assertGreaterThan(0, DB::table('cache')->count());
+        $this->assertStringNotContainsString('my-secret-password', DB::table('cache')->get()->toJson());
     }
 
     public function test_what_was_typed_before_the_mode_was_turned_on_is_not_shown(): void
