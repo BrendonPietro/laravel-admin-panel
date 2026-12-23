@@ -14,7 +14,23 @@ A fully custom, reusable admin panel for Laravel 13, built from scratch with no 
 - Dashboard widgets (Chart.js)
 - Fully translatable (`en` and `pt_BR` included)
 
-> **Status: in development.** The API is not stable yet and breaking changes may happen at any time.
+Versions follow [semantic versioning](https://semver.org/): a change that breaks an app using the package only ships in a new major version. Every change is in the [CHANGELOG](CHANGELOG.md).
+
+## Screenshots
+
+From a demonstration app with made-up data, themed by that app.
+
+| Sign-in | Dashboard |
+|---|---|
+| ![Sign-in screen](docs/screenshots/sign-in.png) | ![Dashboard with widgets and charts](docs/screenshots/dashboard.png) |
+
+| Table with filters in sight | Role permissions |
+|---|---|
+| ![Data table with search and filters above the rows](docs/screenshots/table.png) | ![Permission matrix of a role](docs/screenshots/roles.png) |
+
+| Audit log | On a phone |
+|---|---|
+| ![Audit log list](docs/screenshots/audit.png) | <img src="docs/screenshots/table-phone.png" alt="The same table on a phone, one card per row" width="260"> <img src="docs/screenshots/dashboard-phone.png" alt="The dashboard on a phone" width="260"> |
 
 ## Requirements
 
@@ -23,7 +39,7 @@ A fully custom, reusable admin panel for Laravel 13, built from scratch with no 
 
 ## Installation
 
-> The package is **not on Packagist yet**. Until the first stable release, install it straight from GitHub.
+> The package is **not on Packagist**: install it straight from GitHub.
 
 Add the repository and the requirement to your app's `composer.json`:
 
@@ -36,7 +52,7 @@ Add the repository and the requirement to your app's `composer.json`:
         }
     ],
     "require": {
-        "brendonpietro/laravel-admin-panel": "dev-main"
+        "brendonpietro/laravel-admin-panel": "^1.0"
     }
 }
 ```
@@ -45,12 +61,6 @@ Then run:
 
 ```bash
 composer update brendonpietro/laravel-admin-panel
-```
-
-After the first stable release it will be published on Packagist, and installing will be just:
-
-```bash
-composer require brendonpietro/laravel-admin-panel
 ```
 
 The service provider is registered automatically through package auto-discovery.
