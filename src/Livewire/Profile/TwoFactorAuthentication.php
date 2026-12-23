@@ -5,6 +5,7 @@ namespace BrendonPietro\AdminPanel\Livewire\Profile;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Livewire\Concerns\InteractsWithFeedback;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -168,9 +169,21 @@ class TwoFactorAuthentication extends Component
             'enabled' => $enabled,
             'settingUp' => $settingUp,
             'required' => AdminPanel::twoFactorRequired(),
-            'qrCode' => $settingUp ? $user->twoFactorQrCodeSvg() : null,
+            'qrCode' => $settingUp ? $this->qrCode($user) : null,
             'secret' => $settingUp ? Fortify::currentEncrypter()->decrypt($user->two_factor_secret) : null,
             'recoveryCodes' => $enabled && $this->showingRecoveryCodes ? $user->recoveryCodes() : [],
         ]);
+    }
+
+    /**
+     * The QR code names the account by what the user signs in with.
+     */
+    protected function qrCode(Model $user): string
+    {
+        if (AdminPanel::signsInWithUsername() && $user->username === null) {
+            $user = (clone $user)->setAttribute('username', $user->email);
+        }
+
+        return $user->twoFactorQrCodeSvg();
     }
 }

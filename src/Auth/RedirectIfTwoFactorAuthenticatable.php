@@ -3,6 +3,7 @@
 namespace BrendonPietro\AdminPanel\Auth;
 
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
+use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable as FortifyRedirect;
 use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
@@ -35,12 +36,40 @@ class RedirectIfTwoFactorAuthenticatable extends FortifyRedirect
         return $next($request);
     }
 
+    protected function validateCredentials($request)
+    {
+        if (! AdminPanel::signsInWithUsername() || Fortify::$authenticateUsingCallback) {
+            return parent::validateCredentials($request);
+        }
+
+        // Same as Fortify's (always taking about the same time), with LoginCredentials.
+        return (new Timebox)->call(function (Timebox $timebox) use ($request) {
+            $provider = $this->guard->getProvider();
+            $credentials = LoginCredentials::from($request);
+            $user = $provider->retrieveByCredentials($credentials);
+
+            if ($user === null || ! $provider->validateCredentials($user, $credentials)) {
+                $this->fireFailedEvent($request, $user);
+
+                $this->throwFailedAuthenticationException($request);
+            }
+
+            if (config('hashing.rehash_on_login', true)) {
+                $provider->rehashPasswordIfRequired($user, $credentials);
+            }
+
+            $timebox->returnEarly();
+
+            return $user;
+        }, config('auth.timebox_duration', 200000));
+    }
+
     protected function throwFailedAuthenticationException($request)
     {
         $this->limiter->increment($request);
 
         throw ValidationException::withMessages([
-            Fortify::username() => [__('admin-panel::messages.auth_failed')],
+            Fortify::username() => [__(AdminPanel::signsInWithUsername() ? 'admin-panel::messages.auth_failed_username' : 'admin-panel::messages.auth_failed')],
         ]);
     }
 

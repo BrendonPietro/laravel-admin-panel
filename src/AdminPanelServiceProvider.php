@@ -7,6 +7,7 @@ use BrendonPietro\AdminPanel\Access\PermissionRegistry;
 use BrendonPietro\AdminPanel\Audit\Auditor;
 use BrendonPietro\AdminPanel\Audit\AuditRegistry;
 use BrendonPietro\AdminPanel\Audit\SecurityEvents;
+use BrendonPietro\AdminPanel\Auth\AttemptWithUsername;
 use BrendonPietro\AdminPanel\Auth\RedirectIfTwoFactorAuthenticatable;
 use BrendonPietro\AdminPanel\Auth\ResetUserPassword;
 use BrendonPietro\AdminPanel\Auth\Responses\FailedTwoFactorLoginResponse;
@@ -142,6 +143,16 @@ class AdminPanelServiceProvider extends ServiceProvider
             $this->publishesMigrations([
                 __DIR__.'/../database/migrations' => database_path('migrations'),
             ], 'admin-panel-migrations');
+
+            // Opt-in columns of the "username" login mode, each with its own tag.
+            foreach ([
+                'admin-panel-username-migration' => '2026_01_01_000800_add_username_to_users_table.php',
+                'admin-panel-optional-email-migration' => '2026_01_01_000900_make_email_optional_on_users_table.php',
+            ] as $tag => $migration) {
+                $this->publishesMigrations([
+                    __DIR__.'/../database/optional/'.$migration => database_path('migrations/'.$migration),
+                ], $tag);
+            }
         }
     }
 
@@ -153,11 +164,17 @@ class AdminPanelServiceProvider extends ServiceProvider
     protected function configureFortify(): void
     {
         $twoFactor = (bool) config('admin-panel.auth.two_factor.enabled');
+        $username = $this->app->make(AdminPanel::class)->signsInWithUsername();
+
+        if ($username) {
+            // The lock after too many attempts also finds the user whatever the case typed.
+            config(['fortify.lowercase_usernames' => true]);
+        }
 
         config([
             'fortify.guard' => config('admin-panel.auth.guard'),
             'fortify.passwords' => config('admin-panel.auth.passwords'),
-            'fortify.username' => 'email',
+            'fortify.username' => $username ? 'username' : 'email',
             'fortify.email' => 'email',
             'fortify.views' => false,
             'fortify.limiters.login' => null,
@@ -167,9 +184,9 @@ class AdminPanelServiceProvider extends ServiceProvider
             ])),
             'fortify.pipelines.login' => array_values(array_filter([
                 EnsureLoginIsNotThrottled::class,
-                config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
+                ! $username && config('fortify.lowercase_usernames') ? CanonicalizeUsername::class : null,
                 RedirectIfTwoFactorAuthenticatable::class,
-                AttemptToAuthenticate::class,
+                $username ? AttemptWithUsername::class : AttemptToAuthenticate::class,
                 PrepareAuthenticatedSession::class,
             ])),
         ]);
@@ -250,9 +267,13 @@ class AdminPanelServiceProvider extends ServiceProvider
         $panel = $this->app->make(AdminPanel::class);
 
         $panel->auditing(function (AuditRegistry $audit) {
-            $audit->model(Role::userModel(), 'admin-panel::messages.user')
-                ->field('name')
-                ->field('email')
+            $user = $audit->model(Role::userModel(), 'admin-panel::messages.user')->field('name');
+
+            if ($this->app->make(AdminPanel::class)->signsInWithUsername()) {
+                $user->field('username');
+            }
+
+            $user->field('email')
                 ->field('active', null, 'boolean')
                 ->field('roles');
             $audit->model(Role::class, 'admin-panel::messages.role')

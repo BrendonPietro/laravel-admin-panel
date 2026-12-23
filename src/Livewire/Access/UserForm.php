@@ -3,6 +3,7 @@
 namespace BrendonPietro\AdminPanel\Livewire\Access;
 
 use BrendonPietro\AdminPanel\Access\SuperAdmins;
+use BrendonPietro\AdminPanel\Auth\Usernames;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Models\Role;
 use Illuminate\Contracts\View\View;
@@ -14,17 +15,20 @@ use Illuminate\Validation\Rules\Password;
 use Livewire\Component;
 
 /**
- * Creates or edits a user: name, e-mail, password, roles and status.
+ * Creates or edits a user: name, username (when users sign in with it),
+ * e-mail, password, roles and status.
  *
  * Only super admins may give super admin roles or edit super admins, and the
  * last active super admin keeps the role and stays active. Nobody deactivates
- * themselves.
+ * themselves. Only super admins change someone else's username.
  */
 class UserForm extends Component
 {
     public int|string|null $userKey = null;
 
     public string $name = '';
+
+    public string $username = '';
 
     public string $email = '';
 
@@ -53,6 +57,7 @@ class UserForm extends Component
         abort_unless(static::canManage($user), 403);
 
         $this->name = (string) $user->name;
+        $this->username = AdminPanel::signsInWithUsername() ? (string) $user->username : '';
         $this->email = (string) $user->email;
         $this->roles = $user->roles->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->active = AdminPanel::isActive($user);
@@ -64,6 +69,15 @@ class UserForm extends Component
     public static function canManage(Model $user): bool
     {
         return AdminPanel::user()?->isSuperAdmin() || ! $user->isSuperAdmin();
+    }
+
+    /**
+     * Whether the signed-in user may choose this user's username: anyone who may
+     * create users does it for a new one (null); later, only the user and super admins.
+     */
+    public static function canChangeUsername(?Model $user): bool
+    {
+        return $user === null || AdminPanel::user()?->isSuperAdmin() || $user->is(AdminPanel::user());
     }
 
     /**
@@ -91,15 +105,26 @@ class UserForm extends Component
 
         $model = Role::userModel();
         $roleOptions = $this->roleOptions();
+        $withUsername = AdminPanel::signsInWithUsername();
+        $changesUsername = $withUsername && static::canChangeUsername($user);
+
+        $this->username = match (true) {
+            $changesUsername => (string) Usernames::normalize($this->username),
+            $withUsername => (string) $user->username,
+            default => '',
+        };
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique($model, 'email')->ignore($this->userKey, (new $model)->getKeyName())],
+            // A username can be changed, never taken away; without one, the e-mail signs in.
+            ...($changesUsername ? ['username' => Usernames::rules($model, $user === null || $user->username !== null, $this->userKey)] : []),
+            'email' => [AdminPanel::emailIsOptional() && $this->username !== '' ? 'nullable' : 'required', 'string', 'email', 'max:255', Rule::unique($model, 'email')->ignore($this->userKey, (new $model)->getKeyName())],
             'password' => [$user === null ? 'required' : 'nullable', 'string', Password::defaults(), 'confirmed'],
             'roles' => ['array'],
             'roles.*' => [Rule::in(array_keys($roleOptions))],
-        ], attributes: [
+        ], Usernames::messages(), [
             'name' => __('admin-panel::messages.profile_name'),
+            'username' => __('admin-panel::messages.auth_username'),
             'email' => __('admin-panel::messages.auth_email'),
             'password' => __('admin-panel::messages.auth_password'),
             'roles' => __('admin-panel::messages.roles'),
@@ -125,6 +150,14 @@ class UserForm extends Component
 
         $user ??= new $model;
         $user->forceFill(['name' => $validated['name'], 'email' => $validated['email'], 'active' => $active]);
+
+        if ($withUsername) {
+            $user->forceFill(['email' => $validated['email'] === '' ? null : $validated['email']]);
+        }
+
+        if ($changesUsername) {
+            $user->forceFill(['username' => $this->username === '' ? null : $this->username]);
+        }
 
         if ($validated['password'] !== null && $validated['password'] !== '') {
             $user->forceFill(['password' => Hash::make($validated['password'])]);
@@ -160,7 +193,14 @@ class UserForm extends Component
 
     public function render(): View
     {
+        $withUsername = AdminPanel::signsInWithUsername();
+        $user = $withUsername && $this->userKey !== null ? $this->user() : null;
+
         return view('admin-panel::livewire.access.user-form', [
+            'withUsername' => $withUsername,
+            'emailOptional' => AdminPanel::emailIsOptional(),
+            'usernameLocked' => ! static::canChangeUsername($user),
+            'usernameMissing' => $user !== null && $user->username === null,
             'roleOptions' => $this->roleOptions(),
             'editing' => $this->userKey !== null,
             'editingSelf' => $this->userKey !== null && (string) $this->userKey === (string) AdminPanel::user()?->getAuthIdentifier(),

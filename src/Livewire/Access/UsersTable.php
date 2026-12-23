@@ -27,6 +27,9 @@ class UsersTable extends TableComponent
     {
         return [
             Column::make('name', __('admin-panel::messages.profile_name'))->searchable()->sortable(),
+            ...(AdminPanel::signsInWithUsername()
+                ? [Column::make('username', __('admin-panel::messages.auth_username'))->searchable()->sortable()]
+                : []),
             Column::make('email', __('admin-panel::messages.auth_email'))->searchable()->sortable(),
             Column::make('roles', __('admin-panel::messages.roles'))
                 ->value(fn (Model $user) => $user->roles->pluck('name')->sort()->implode(', ')),

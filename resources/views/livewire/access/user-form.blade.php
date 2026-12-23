@@ -2,7 +2,16 @@
     <x-admin-panel::card :title="__('admin-panel::messages.user_details')">
         <div class="ap-access-form__fields">
             <x-admin-panel::input name="name" wire:model="name" :label="__('admin-panel::messages.profile_name')" autocomplete="off" required />
-            <x-admin-panel::input name="email" type="email" wire:model="email" :label="__('admin-panel::messages.auth_email')" autocomplete="off" required />
+            @if ($withUsername)
+                <x-admin-panel::input name="username" wire:model="username" :label="__('admin-panel::messages.auth_username')" :hint="match (true) {
+                    $usernameLocked => __('admin-panel::messages.username_locked'),
+                    $usernameMissing => __('admin-panel::messages.username_missing'),
+                    default => __('admin-panel::messages.username_hint'),
+                }" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" :disabled="$usernameLocked" :required="! $usernameMissing" />
+                <x-admin-panel::input name="email" type="email" wire:model="email" :label="__('admin-panel::messages.auth_email')" :hint="$emailOptional ? __('admin-panel::messages.email_optional_hint') : null" autocomplete="off" :required="! $emailOptional" />
+            @else
+                <x-admin-panel::input name="email" type="email" wire:model="email" :label="__('admin-panel::messages.auth_email')" autocomplete="off" required />
+            @endif
             <x-admin-panel::input
                 name="password"
                 type="password"

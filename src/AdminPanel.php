@@ -20,6 +20,7 @@ use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
@@ -260,6 +261,38 @@ class AdminPanel
     public function homeUrl(): string
     {
         return url(config('admin-panel.auth.home') ?? config('admin-panel.path'));
+    }
+
+    /**
+     * Whether users sign in with a username instead of their e-mail (admin-panel.auth.login).
+     */
+    public function signsInWithUsername(): bool
+    {
+        // Configs published before the option existed don't have the key.
+        return match ($login = config('admin-panel.auth.login') ?? 'email') {
+            'username' => true,
+            'email' => false,
+            default => throw new InvalidArgumentException('admin-panel.auth.login must be "email" or "username", not '.json_encode($login).'.'),
+        };
+    }
+
+    /**
+     * Whether users with a username may have no e-mail.
+     */
+    public function emailIsOptional(): bool
+    {
+        return $this->signsInWithUsername() && (bool) config('admin-panel.auth.email_optional');
+    }
+
+    /**
+     * What the user types to sign in. In the "username" mode, users without a
+     * username yet sign in with their e-mail.
+     */
+    public function loginName(?Authenticatable $user): ?string
+    {
+        $username = $this->signsInWithUsername() ? $user?->username : null;
+
+        return $username ?? $user?->email;
     }
 
     public function twoFactorEnabled(): bool

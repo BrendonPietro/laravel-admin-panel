@@ -1,6 +1,7 @@
 @php
     $user = \BrendonPietro\AdminPanel\Facades\AdminPanel::user() ?? auth()->user();
-    $userName = $user?->name ?? $user?->email;
+    $userLogin = \BrendonPietro\AdminPanel\Facades\AdminPanel::loginName($user);
+    $userName = $user?->name ?? $userLogin;
     $initials = $userName
         ? collect(preg_split('/\s+/', trim($userName)))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('')
         : null;
@@ -50,8 +51,8 @@
                 <div class="ap-popover__panel ap-user-menu__panel" id="ap-user-menu" x-show="open" x-cloak x-transition.opacity>
                     <div class="ap-user-menu__header">
                         <span class="ap-user-menu__name">{{ $userName }}</span>
-                        @if ($user->email && $user->email !== $userName)
-                            <span class="ap-user-menu__email">{{ $user->email }}</span>
+                        @if ($userLogin && $userLogin !== $userName)
+                            <span class="ap-user-menu__email">{{ $userLogin }}</span>
                         @endif
                     </div>
 

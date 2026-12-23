@@ -55,12 +55,19 @@ class SecurityEvents
         // Only the username: the password never goes to the log.
         $username = $event->credentials[Fortify::username()] ?? null;
         $user = $this->model($event->user);
-        $reason = $user !== null && $event->user instanceof Authenticatable && ! AdminPanel::isActive($event->user) ? 'inactive' : 'credentials';
+        $withUsername = AdminPanel::signsInWithUsername();
+        $reason = match (true) {
+            $user !== null && $event->user instanceof Authenticatable && ! AdminPanel::isActive($event->user) => 'inactive',
+            $withUsername => 'username_credentials',
+            default => 'credentials',
+        };
+        // In the "username" mode, users without a username yet type their e-mail.
+        $property = $withUsername && ! (is_scalar($username) && str_contains((string) $username, '@')) ? 'username' : 'email';
 
         $this->auditor()->record(
             'login_failed',
             $user,
-            properties: array_filter(['email' => is_scalar($username) ? (string) $username : null, 'reason' => $reason]),
+            properties: array_filter([$property => is_scalar($username) ? (string) $username : null, 'reason' => $reason]),
             label: $user === null && is_scalar($username) ? mb_substr((string) $username, 0, 255) : null,
         );
     }
