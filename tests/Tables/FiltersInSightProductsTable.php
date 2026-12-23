@@ -13,7 +13,7 @@ use BrendonPietro\AdminPanel\Tables\Filters\SelectFilter;
  */
 class FiltersInSightProductsTable extends ProductsTable
 {
-    protected bool $filtersInSight = true;
+    protected ?bool $filtersInSight = true;
 
     protected function columns(): array
     {
