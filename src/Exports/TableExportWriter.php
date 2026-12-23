@@ -64,7 +64,7 @@ final class TableExportWriter
         $styles = array_map(function (Column $column) {
             $format = $column->spreadsheetFormat();
 
-            return $format === null ? null : (new Style)->setFormat($format);
+            return $format === null ? null : new Style(format: $format);
         }, $this->columns);
 
         $iterator = $this->iterator();
@@ -111,9 +111,7 @@ final class TableExportWriter
 
     private function writeCsv(string $path): int
     {
-        $options = new CsvOptions;
-        $options->FIELD_DELIMITER = (string) config('admin-panel.exports.csv_delimiter', ';');
-        $options->SHOULD_ADD_BOM = true;
+        $options = new CsvOptions(FIELD_DELIMITER: (string) config('admin-panel.exports.csv_delimiter', ';'), SHOULD_ADD_BOM: true);
 
         $writer = new CsvWriter($options);
         $writer->openToFile($path);
