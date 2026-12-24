@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { registerLivewireErrorHandling, retryWidget, showWidgetFailure } from '../../resources/js/widgets.js';
+import { registerLivewireErrorHandling, releaseAfterFailure, retryWidget, showWidgetFailure } from '../../resources/js/widgets.js';
 
 const SKELETON = '<span class="ap-skeleton"></span><template data-ap-widget-failed>…</template>';
 
@@ -165,4 +165,29 @@ test('a widget without an error template is left alone', () => {
 
     assert.equal(showWidgetFailure(widget), false);
     assert.equal(widget.body.innerHTML, '<canvas></canvas>');
+});
+
+test('a failed request gives back only what was enabled when the person acted', () => {
+    const save = { disabled: false, closest: (selector) => (selector === 'form' ? form : save) };
+    const locked = { disabled: true };
+    const form = { querySelectorAll: () => [save, locked] };
+    const listeners = {};
+    const hooks = {};
+    const document = { addEventListener: (name, listener) => (listeners[name] = listener) };
+    const Livewire = { interceptMessage: (callback) => callback({ onSuccess: (fn) => (hooks.success = fn), onFailure: (fn) => (hooks.failure = fn) }) };
+
+    releaseAfterFailure(document, Livewire, (callback) => callback());
+    listeners.submit({ target: save });
+    save.disabled = true;
+    hooks.failure();
+
+    assert.equal(save.disabled, false);
+    assert.equal(locked.disabled, true);
+
+    // After a request that worked, what it rendered stands.
+    listeners.submit({ target: save });
+    hooks.success();
+    save.disabled = true;
+    hooks.failure();
+    assert.equal(save.disabled, true);
 });

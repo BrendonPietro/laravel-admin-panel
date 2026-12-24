@@ -32,7 +32,7 @@ import { mask, masks, registerFormComponents, registerInputNormalizers, register
 import { createSessionKeeper, sessionSettings } from './session.js';
 import { focusContent, lockScroll, registerNavGroups, shell } from './shell.js';
 import { registerTheme, THEME_CHANGED } from './theme.js';
-import { registerLivewireErrorHandling, retryWidget } from './widgets.js';
+import { registerLivewireErrorHandling, releaseAfterFailure, retryWidget } from './widgets.js';
 
 const TOAST_TYPES = ['success', 'error', 'warning', 'info'];
 
@@ -339,6 +339,7 @@ function registerErrorHandling(Livewire) {
         report: (message) => console.error(message),
     });
     registerLivewireErrorFocus(Livewire);
+    releaseAfterFailure(document, Livewire);
 }
 
 if (window.Livewire) {
