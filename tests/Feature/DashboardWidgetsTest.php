@@ -7,6 +7,7 @@ use BrendonPietro\AdminPanel\Dashboard\ListItem;
 use BrendonPietro\AdminPanel\Dashboard\WidgetRegistry;
 use BrendonPietro\AdminPanel\Facades\AdminPanel;
 use BrendonPietro\AdminPanel\Tests\Auth\User;
+use BrendonPietro\AdminPanel\Tests\Dashboard\AmountList;
 use BrendonPietro\AdminPanel\Tests\Dashboard\BrokenList;
 use BrendonPietro\AdminPanel\Tests\Dashboard\ReportsStat;
 use BrendonPietro\AdminPanel\Tests\Dashboard\SalesChart;
@@ -179,6 +180,22 @@ class DashboardWidgetsTest extends TestCase
             ->assertSeeHtml('href="/admin/users/1"')
             ->assertSeeHtml('href="/admin/users"')
             ->assertSee('View all');
+    }
+
+    public function test_a_list_widget_can_name_its_figures_once(): void
+    {
+        $this->actingAs($this->staff());
+        AmountList::$items = [ListItem::make('Ada Lovelace')->meta('$ 10'), ListItem::make('Grace Hopper')->meta('$ 20')];
+
+        // Without the comments Livewire leaves around each @if.
+        $html = preg_replace('~<!--.*?-->~s', '', Livewire::test(AmountList::class)->html());
+
+        // Once on screen, in the header; and with each figure for screen readers.
+        $this->assertSame(1, substr_count($html, 'ap-widget__meta-label'));
+        $this->assertSame(2, preg_match_all('~<span class="ap-sr-only">To receive</span>\s*\$ \d+~', $html));
+
+        AmountList::$items = [ListItem::make('Alan Turing')];
+        Livewire::test(AmountList::class)->assertDontSeeHtml('ap-widget__meta-label');
     }
 
     public function test_an_empty_list_widget_shows_the_empty_state(): void

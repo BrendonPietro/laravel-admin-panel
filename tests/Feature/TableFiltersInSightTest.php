@@ -72,6 +72,31 @@ class TableFiltersInSightTest extends TestCase
         return $matches[1];
     }
 
+    public function test_on_phones_the_primary_filters_stay_in_sight_by_default(): void
+    {
+        Livewire::test(FiltersInSightProductsTable::class)
+            ->assertSeeHtml('ap-table-filterbar__more')
+            ->assertDontSeeHtml('ap-table-toolbar__filters')
+            ->assertDontSeeHtml('ap-table-filterbar--behind');
+    }
+
+    public function test_on_phones_every_filter_can_wait_behind_a_button(): void
+    {
+        config()->set('admin-panel.tables.filters_on_phones', 'button');
+
+        Livewire::test(FiltersInSightProductsTable::class)
+            ->assertSeeHtml('ap-table-toolbar__filters')
+            ->assertSeeHtml('ap-table-filterbar--behind')
+            ->assertDontSeeHtml('ap-table-filterbar__more')
+            ->assertDontSeeHtml('ap-table-filterbar__item--secondary')
+            // With something filtered, "Clear filters" stays in sight.
+            ->set('filters.status', 'draft')
+            // The state of the card is the same as before: the open filters stay open.
+            ->assertSeeHtml('x-data="{ filtersOpen: false, more: false }"')
+            ->assertSeeHtml('is-filtered')
+            ->assertSee('Clear filters');
+    }
+
     public function test_filters_show_above_the_table_without_the_button_or_the_chips(): void
     {
         $component = Livewire::test(FiltersInSightProductsTable::class)

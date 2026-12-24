@@ -32,6 +32,9 @@ abstract class ListWidget extends Widget
     /** Translation key (or text) of the empty state; default: the panel's. */
     protected static ?string $emptyMessage = null;
 
+    /** What the text on the right of the rows is, said once in the header (translation key or text). */
+    protected static ?string $metaLabel = null;
+
     /**
      * @return iterable<ListItem>
      */
@@ -69,6 +72,7 @@ abstract class ListWidget extends Widget
             'items' => $data,
             'viewAllUrl' => $this->viewAllUrl(),
             'emptyMessage' => static::$emptyMessage === null ? null : (string) __(static::$emptyMessage),
+            'metaLabel' => static::$metaLabel === null ? null : (string) __(static::$metaLabel),
         ];
     }
 

@@ -122,6 +122,7 @@ return [
     'table_remove_filter' => 'Remove filter :label',
     'table_clear_filters' => 'Clear filters',
     'table_more_filters' => 'More filters',
+    'table_more' => 'More',
     'table_fewer_filters' => 'Fewer filters',
     'table_date_shortcut_today' => 'Today',
     'table_date_shortcut_week' => 'This week',

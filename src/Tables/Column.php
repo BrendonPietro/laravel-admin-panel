@@ -136,12 +136,12 @@ final class Column
      */
     public function date(?string $format = null): self
     {
-        return $this->as('date', ['format' => $format]);
+        return $this->as('date', ['format' => $format])->nowrap();
     }
 
     public function dateTime(?string $format = null): self
     {
-        return $this->as('datetime', ['format' => $format]);
+        return $this->as('datetime', ['format' => $format])->nowrap();
     }
 
     /**

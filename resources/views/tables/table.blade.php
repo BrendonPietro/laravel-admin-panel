@@ -6,13 +6,21 @@
     $firstColumn = $columns[0] ?? null;
     $filterMap = collect($filterList)->keyBy('name');
     $inSight = $filtersInSight && $filterList !== [];
-    // On phones, filters not marked primary() wait under "More filters".
-    $hasPrimary = $inSight && array_filter($filterList, fn ($filter) => $filter->isPrimary()) !== [];
+    // On phones: all the filters behind a "Filters" button, or those not marked
+    // primary() under "More filters".
+    $behindButton = $inSight && $filtersOnPhones === 'button';
+    $hasPrimary = $inSight && ! $behindButton && array_filter($filterList, fn ($filter) => $filter->isPrimary()) !== [];
     $secondary = $hasPrimary ? array_values(array_filter($filterList, fn ($filter) => ! $filter->isPrimary())) : [];
     $activeSecondary = count(array_filter($secondary, fn ($filter) => array_key_exists($filter->name, $activeFilters)));
+    // The secondary actions fold under "More" on phones, when there are a few.
+    $isMain = fn ($action) => in_array($action->getVariant(), ['ghost', 'primary'], true);
+    $mainActions = array_values(array_filter($headerActions, $isMain));
+    $otherActions = array_values(array_filter($headerActions, fn ($action) => ! $isMain($action)));
+    $folds = (count($toggleable) > 0) + ($exportFormats !== []) + count($otherActions) > 1;
 @endphp
 
-<div class="ap-table-card" id="{{ $tableId }}" x-data="{ filtersOpen: @js($activeFilters !== []) }" @if ($exportsPending) wire:poll.3s="checkExports" @endif>
+{{-- The x-data must not change while the filters are in sight, or Alpine starts it over and a phone's open filters close. --}}
+<div class="ap-table-card" id="{{ $tableId }}" x-data="{ filtersOpen: @js(! $inSight && $activeFilters !== []), more: false }" @if ($exportsPending) wire:poll.3s="checkExports" @endif>
     {{-- Toolbar: search, filters, columns, header actions --}}
     <div class="ap-table-toolbar">
         @if ($searchable)
@@ -48,6 +56,39 @@
                 </button>
             @endif
 
+            @if ($behindButton)
+                <button
+                    type="button"
+                    class="ap-btn ap-btn--outline ap-table-toolbar__filters"
+                    x-on:click="more = ! more"
+                    x-bind:aria-expanded="more.toString()"
+                    aria-expanded="false"
+                    aria-controls="{{ $tableId }}-filters"
+                >
+                    <x-admin-panel::icon name="funnel" size="sm" />
+                    {{ __('admin-panel::messages.table_filters') }}
+                    @if ($activeFilters !== [])
+                        <span class="ap-table-count">{{ count($activeFilters) }}</span>
+                    @endif
+                </button>
+            @endif
+
+            <div @class(['ap-table-more', 'ap-table-more--folds' => $folds]) x-data="{ open: false }" x-on:keydown.escape="if (open) { open = false; $refs.toggle.focus() }">
+            @if ($folds)
+                <button
+                    type="button"
+                    class="ap-btn ap-btn--outline ap-table-more__toggle"
+                    x-ref="toggle"
+                    x-on:click="open = ! open"
+                    x-bind:aria-expanded="open.toString()"
+                    aria-expanded="false"
+                    aria-controls="{{ $tableId }}-more"
+                >
+                    <x-admin-panel::icon name="ellipsis" size="sm" />
+                    {{ __('admin-panel::messages.table_more') }}
+                </button>
+            @endif
+            <div class="ap-table-more__panel" id="{{ $tableId }}-more" x-bind:class="{ 'is-open': open }">
             @if (count($toggleable) > 0)
                 <div class="ap-popover" x-data="{ open: false }" x-on:keydown.escape.stop="open = false; $refs.button.focus()" x-on:click.outside="open = false">
                     <button
@@ -115,8 +156,16 @@
                 </div>
             @endif
 
-            @foreach ($headerActions as $action)
-                <x-admin-panel::button :href="$action->getUrl(null)" :variant="$action->getVariant() === 'ghost' ? 'primary' : $action->getVariant()" :icon="$action->getIcon()">
+            @foreach ($otherActions as $action)
+                <x-admin-panel::button :href="$action->getUrl(null)" :variant="$action->getVariant()" :icon="$action->getIcon()">
+                    {{ $action->label() }}
+                </x-admin-panel::button>
+            @endforeach
+            </div>
+            </div>
+
+            @foreach ($mainActions as $action)
+                <x-admin-panel::button :href="$action->getUrl(null)" variant="primary" :icon="$action->getIcon()">
                     {{ $action->label() }}
                 </x-admin-panel::button>
             @endforeach
@@ -125,7 +174,7 @@
 
     {{-- Filters --}}
     @if ($inSight)
-        <div class="ap-table-filterbar" id="{{ $tableId }}-filters" x-data="{ more: false }">
+        <div @class(['ap-table-filterbar', 'ap-table-filterbar--behind' => $behindButton, 'is-filtered' => $isFiltered]) id="{{ $tableId }}-filters" x-bind:class="{ 'is-shown': more }">
             <div class="ap-table-filterbar__grid">
                 @foreach ($filterList as $filter)
                     <div
@@ -352,37 +401,46 @@
                                             @continue(! $action->isVisible($record))
                                             @php($url = $action->getUrl($record))
                                             @php($confirmation = $action->confirmationFor($record))
-                                            @php($iconOnly = $action->getIcon() !== null)
+                                            @php($label = $action->labelFor($record))
+                                            @php($icon = $action->iconFor($record))
+                                            {{-- An icon alone, named for screen readers and in a tooltip; or with its text on the cards of a phone. --}}
+                                            @php($labelled = $icon !== null && $action->showsTextOnPhones())
                                             @if ($url !== null)
                                                 <a
                                                     href="{{ $url }}"
-                                                    @class(['ap-btn', 'ap-btn--sm', 'ap-btn--'.$action->getVariant(), 'ap-btn--icon' => $iconOnly])
-                                                    @if ($iconOnly) aria-label="{{ $action->label() }}" title="{{ $action->label() }}" @endif
+                                                    @class(['ap-btn', 'ap-btn--sm', 'ap-btn--'.$action->getVariant(), 'ap-btn--icon' => $icon !== null && ! $labelled, 'ap-table__labelled' => $labelled])
+                                                    @if ($icon !== null) aria-label="{{ $label }}" title="{{ $label }}" @endif
                                                     @if ($action->opensInNewTab()) target="_blank" rel="noopener" @endif
                                                 >
-                                                    @if ($iconOnly)
-                                                        <x-admin-panel::icon :name="$action->getIcon()" size="sm" />
-                                                    @else
-                                                        {{ $action->label() }}
+                                                    @if ($icon !== null)
+                                                        <x-admin-panel::icon :name="$icon" size="sm" />
+                                                    @endif
+                                                    @if ($icon === null)
+                                                        {{ $label }}
+                                                    @elseif ($labelled)
+                                                        <span class="ap-table__labelled-text">{{ $label }}</span>
                                                     @endif
                                                 </a>
                                             @elseif ($action->hasHandler())
                                                 <x-admin-panel::button
                                                     size="sm"
                                                     :variant="$action->getVariant()"
-                                                    :icon="$action->getIcon()"
+                                                    :icon="$icon"
+                                                    :class="$labelled ? 'ap-table__labelled' : ''"
                                                     wire:click="runAction({{ \Illuminate\Support\Js::from($action->name) }}, {{ \Illuminate\Support\Js::from($key) }})"
                                                     wire:target="runAction({{ \Illuminate\Support\Js::from($action->name) }}, {{ \Illuminate\Support\Js::from($key) }})"
-                                                    :aria-label="$iconOnly ? $action->label() : null"
-                                                    :title="$iconOnly ? $action->label() : null"
+                                                    :aria-label="$icon !== null ? $label : null"
+                                                    :title="$icon !== null ? $label : null"
                                                     :data-confirm="$confirmation['message'] ?? null"
                                                     :data-confirm-title="$confirmation['title'] ?? null"
                                                     :data-confirm-button="$confirmation['button'] ?? null"
                                                     :data-confirm-variant="$confirmation ? ($action->isDanger() ? 'danger' : 'primary') : null"
                                                 >
-                                                    @unless ($iconOnly)
-                                                        {{ $action->label() }}
-                                                    @endunless
+                                                    @if ($icon === null)
+                                                        {{ $label }}
+                                                    @elseif ($labelled)
+                                                        <span class="ap-table__labelled-text">{{ $label }}</span>
+                                                    @endif
                                                 </x-admin-panel::button>
                                             @endif
                                         @endforeach

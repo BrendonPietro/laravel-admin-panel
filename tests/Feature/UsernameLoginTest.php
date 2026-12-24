@@ -72,7 +72,8 @@ class UsernameLoginTest extends TestCase
         $this->get('/admin/login')
             ->assertOk()
             ->assertSee('Nome de usuário')
-            ->assertSee('Use seu nome de usuário e senha para continuar.')
+            // The fields say it: no sentence repeating them under the title.
+            ->assertDontSee('Use seu nome de usuário e senha para continuar.')
             ->assertSee('name="username"', false)
             ->assertSee('autocapitalize="none"', false)
             ->assertDontSee('name="email"', false);

@@ -54,6 +54,11 @@
     font-weight: f.token('font-weight-medium');
 }
 
+.ap-widget__meta-label {
+    color: f.token('text-muted');
+    font-size: f.token('font-size-xs');
+}
+
 .ap-widget__filter {
     width: auto;
     height: 2rem;

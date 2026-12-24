@@ -342,10 +342,16 @@ return [
     | times, instead of behind the "Filters" button (the package's own screens
     | too). A table says otherwise with its `$filtersInSight` property.
     |
+    | `filters_on_phones` says what happens to them on a phone: with `primary`,
+    | the filters marked primary() stay in sight and the others wait under "More
+    | filters"; with `button`, all of them wait behind a "Filters" button, so the
+    | list starts near the top.
+    |
     */
 
     'tables' => [
         'filters_in_sight' => false,
+        'filters_on_phones' => 'primary',
     ],
 
     /*

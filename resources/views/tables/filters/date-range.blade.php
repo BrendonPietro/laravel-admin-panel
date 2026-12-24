@@ -3,16 +3,16 @@
     <legend class="ap-label">{{ $filter->label() }}</legend>
     <div class="ap-table-date-range__inputs">
         <div class="ap-field">
-            <label class="ap-field__hint" for="{{ $id }}-from">{{ __('admin-panel::messages.table_date_from') }}</label>
             <div class="ap-control ap-control--date">
                 <input type="date" class="ap-input" id="{{ $id }}-from" wire:model.live.blur="{{ $model }}.from">
             </div>
+            <label class="ap-field__hint" for="{{ $id }}-from">{{ __('admin-panel::messages.table_date_from') }}</label>
         </div>
         <div class="ap-field">
-            <label class="ap-field__hint" for="{{ $id }}-until">{{ __('admin-panel::messages.table_date_until') }}</label>
             <div class="ap-control ap-control--date">
                 <input type="date" class="ap-input" id="{{ $id }}-until" wire:model.live.blur="{{ $model }}.until">
             </div>
+            <label class="ap-field__hint" for="{{ $id }}-until">{{ __('admin-panel::messages.table_date_until') }}</label>
         </div>
     </div>
     @if ($filter->getShortcuts() !== [])

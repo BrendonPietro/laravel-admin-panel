@@ -2,7 +2,9 @@
 
 namespace BrendonPietro\AdminPanel\Tests\Feature;
 
+use BrendonPietro\AdminPanel\Tables\Column;
 use BrendonPietro\AdminPanel\Tests\Tables\Category;
+use BrendonPietro\AdminPanel\Tests\Tables\NextStepProductsTable;
 use BrendonPietro\AdminPanel\Tests\Tables\Product;
 use BrendonPietro\AdminPanel\Tests\Tables\ProductsTable;
 use BrendonPietro\AdminPanel\Tests\TestCase;
@@ -212,6 +214,37 @@ class TableComponentTest extends TestCase
             ->assertDispatched('toast', type: 'success', message: 'Deleted Baguette');
 
         $this->assertNull(Product::find($baguette->id));
+    }
+
+    public function test_a_row_action_can_say_what_it_does_to_each_record(): void
+    {
+        Livewire::test(NextStepProductsTable::class)
+            // Named for screen readers and in a tooltip, with its text for the cards of a phone.
+            ->assertSeeHtml('aria-label="Publish Baguette"')
+            ->assertSeeHtml('title="Publish Baguette"')
+            ->assertSeeHtml('<span class="ap-table__labelled-text">Publish Baguette</span>')
+            ->assertSeeHtml('ap-table__labelled')
+            ->assertDontSeeHtml('ap-btn--sm ap-btn--icon');
+    }
+
+    public function test_the_secondary_actions_fold_under_more_when_there_are_a_few(): void
+    {
+        Livewire::test(NextStepProductsTable::class)
+            ->assertSeeHtml('ap-table-more--folds')
+            ->assertSeeHtml('ap-table-more__toggle')
+            ->assertSee('More')
+            // The secondary action inside, the main one after it, always in sight.
+            ->assertSeeInOrder(['ap-table-more__panel', '/products/import', '/products/create'], false);
+
+        // One secondary thing only (the columns): nothing to fold.
+        Livewire::test(ProductsTable::class)->assertDontSeeHtml('ap-table-more__toggle');
+    }
+
+    public function test_date_columns_stay_on_one_line(): void
+    {
+        $this->assertStringContainsString('ap-table__cell--nowrap', Column::make('released_on')->date()->cellClass());
+        $this->assertStringContainsString('ap-table__cell--nowrap', Column::make('created_at')->dateTime()->cellClass());
+        $this->assertStringNotContainsString('ap-table__cell--nowrap', Column::make('name')->cellClass());
     }
 
     public function test_hidden_actions_and_rows_outside_the_query_cannot_be_run(): void

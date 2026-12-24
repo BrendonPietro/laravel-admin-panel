@@ -77,10 +77,6 @@
     &:focus-visible {
         @include m.focus-ring;
     }
-
-    .ap-table__cell--end & {
-        flex-direction: row-reverse;
-    }
 }
 
 .ap-table__sort-icon {
@@ -385,7 +381,9 @@
     padding: 0;
     border: 0;
 
+    // A legend takes no part in the gap: give it the one a field's label has.
     > legend {
+        margin-block-end: f.token('field-gap');
         padding-inline-start: f.token('field-inset');
     }
 }
@@ -407,6 +405,49 @@
         background: f.token('primary-50');
         color: f.token('primary-700');
         font-weight: f.token('font-weight-semibold');
+    }
+}
+
+// Phones: the secondary actions fold under "More", and a row action with text ------
+
+.ap-table-more,
+.ap-table-more__panel {
+    display: contents;
+}
+
+.ap-table-more__toggle,
+.ap-table-toolbar__filters {
+    @include m.up('md') {
+        display: none;
+    }
+}
+
+.ap-table-more--folds > .ap-table-more__panel {
+    @include m.down('md') {
+        display: none;
+
+        // A row of its own, under the buttons.
+        &.is-open {
+            display: flex;
+            flex-basis: 100%;
+            flex-wrap: wrap;
+            gap: f.space('2');
+            order: 1;
+        }
+    }
+}
+
+.ap-table__labelled {
+    // In the table, the same round button as the other icons.
+    @include m.up('md') {
+        width: 2rem;
+        height: 2rem;
+        padding: 0;
+        border-radius: f.token('radius-full');
+
+        .ap-table__labelled-text {
+            @include m.visually-hidden;
+        }
     }
 }
 
@@ -451,6 +492,17 @@
 .ap-table-filterbar__item--secondary {
     @include m.down('md') {
         &:not(.is-shown) {
+            display: none;
+        }
+    }
+}
+
+// Behind the "Filters" button of a phone (filters_on_phones: button); only
+// "Clear filters" stays while something is filtered.
+.ap-table-filterbar--behind {
+    @include m.down('md') {
+        &:not(.is-shown, .is-filtered),
+        &:not(.is-shown) .ap-table-filterbar__grid {
             display: none;
         }
     }
