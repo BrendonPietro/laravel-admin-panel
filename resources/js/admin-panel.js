@@ -29,6 +29,7 @@
  */
 
 import { mask, masks, registerFormComponents, registerInputNormalizers, registerLivewireErrorFocus } from './forms.js';
+import { createSessionKeeper, sessionSettings } from './session.js';
 import { focusContent, lockScroll, registerNavGroups, shell } from './shell.js';
 import { registerTheme, THEME_CHANGED } from './theme.js';
 import { registerLivewireErrorHandling, retryWidget } from './widgets.js';
@@ -98,6 +99,20 @@ registerInputNormalizers(document);
 
 registerTheme(window);
 registerNavGroups(window);
+
+// Keeps the open page signed in. Set up before Livewire sends anything.
+const session = sessionSettings(document);
+const keeper = session
+    ? createSessionKeeper(window, session, {
+        onEnded: () => api.openModal('admin-panel-session-expired'),
+        onRestored: () => {
+            api.closeModal('admin-panel-session-expired');
+            toast.success(document.querySelector('[data-ap-session-restored]')?.dataset.apSessionRestored);
+        },
+    })
+    : null;
+
+keeper?.start();
 
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => focusContent(window));
@@ -399,9 +414,7 @@ document.addEventListener(
             return;
         }
 
-        if (confirmed.has(form)) {
-            confirmed.delete(form);
-
+        if (confirmed.delete(form) || keeper?.resubmitting(form)) {
             return;
         }
 
