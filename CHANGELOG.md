@@ -4,7 +4,7 @@ All notable changes to this package. The format follows [Keep a Changelog](https
 and versions follow [Semantic Versioning](https://semver.org/): a change that breaks an app using the
 package only ships in a new major version.
 
-## [1.1.0] - 2026-12-23
+## [1.1.0] - 2026-12-24
 
 The panel's new look, with a dark theme.
 
@@ -34,8 +34,25 @@ Rebuild your assets (`npm run build`) and check two things:
 - `brand.logo_dark`, `brand.sign_in_logo_dark` and `brand.show_name`.
 - An `icon` prop on inputs and native selects; icons for invalid, read-only and date fields.
 - Menu groups open and close, and the menu can be tucked away on large screens; both are remembered.
+- `tables.filters_on_phones`: with `button`, every filter waits behind a "Filters" button on
+  phones, so the list starts near the top (`primary`, the default, keeps the primary ones in sight).
+- Row actions can say what they do to each record: `labelUsing()`, `iconUsing()` and
+  `textOnPhones()`.
+- `ListWidget::$metaLabel` names once, in the header, the figures on the right of the rows.
+- Every button answers the press.
 
 ### Changed
+
+- On phones, the columns, export and secondary header actions of a table fold under "More".
+- Date columns stay on one line.
+- The sign-in screen has no sentence under its title (the strings stay for published views).
+- "From" and "Until" sit under the fields of a date range, which line up with the other filters;
+  the sort icon follows the name in right-aligned columns too.
+- Motion: on a large screen the menu takes 200ms and the content changes place once, under it;
+  the menu doesn't animate when the window crosses the breakpoint; the page dims at the pace of
+  the drawer; check and radio marks grow from 90% with a fade; with animations turned off the
+  spinner fades in place instead of stopping.
+- The menu has 8px on each side of the lines between its sections.
 
 - The header runs over the menu, across the page; on large screens only the content scrolls.
 - In the dark theme the header takes the page color and the menu the card color.

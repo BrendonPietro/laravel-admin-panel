@@ -1085,7 +1085,7 @@ class ProductsTable extends TableComponent
 
 **Filters.** `SelectFilter` (`multiple()`, `searchable()`), `BooleanFilter` (all / yes / no, `labels()` to rename) and `DateRangeFilter` (from / until, inclusive). They filter the column with their name; use `column()` for another one, or `query(fn (Builder $query, $value) => …)` for anything else. Active filters show as chips the user can remove.
 
-**Filters in sight.** By default the filters wait behind the "Filters" button. A table with `$filtersInSight` (or every table, with `admin-panel.tables.filters_in_sight`) shows them above the rows at all times, with a "Clear filters" button (it clears the search too) while the list is filtered. On phones, mark the filters that stay in sight with `primary()`; the others go under "More filters" (with none marked, all of them stay).
+**Filters in sight.** By default the filters wait behind the "Filters" button. A table with `$filtersInSight` (or every table, with `admin-panel.tables.filters_in_sight`) shows them above the rows at all times, with a "Clear filters" button (it clears the search too) while the list is filtered. On phones, mark the filters that stay in sight with `primary()`; the others go under "More filters" (with none marked, all of them stay). With `admin-panel.tables.filters_on_phones` set to `button`, all of them wait behind a "Filters" button instead, and the list starts near the top. Either way, the columns, export and secondary header actions fold under "More" on phones.
 
 ```php
 protected ?bool $filtersInSight = true; // null follows the config
@@ -1106,7 +1106,7 @@ protected function filters(): array
 
 `searchPlaceholder()` says what the search looks for. A table whose default order is not one column (no `$defaultSort`, the order set in `filteredQuery()`) can name it with `defaultSortLabel()`, offered in the sort select of small screens.
 
-**Actions.** Row actions are links (`url()`) or server actions (`handle()`); `confirm()` asks first (the delete texts are the default for `danger()` actions; the message, title and button may be closures that receive the row's record, e.g. `->confirm(fn (Product $product) => __('products.delete_confirm', ['name' => $product->name]))`), and `visible()` hides them per row. Server actions reload the record through `query()` and check `visible()` again before running, so the table's query is the scope of everything it can touch. Bulk actions receive the selected records (or every record matching the search and filters, when the user selects them all) loaded the same way. `headerActions()` adds links to the toolbar and to the empty state.
+**Actions.** Row actions are links (`url()`) or server actions (`handle()`); `confirm()` asks first (the delete texts are the default for `danger()` actions; the message, title and button may be closures that receive the row's record, e.g. `->confirm(fn (Product $product) => __('products.delete_confirm', ['name' => $product->name]))`), and `visible()` hides them per row. An action whose meaning changes with the record says so with `labelUsing()` and `iconUsing()` (the label names the icon, in its tooltip and to screen readers), and `textOnPhones()` shows that label beside the icon on the cards of a phone: `Action::make('advance')->labelUsing(fn (Order $order) => $order->nextStepLabel())->iconUsing(fn (Order $order) => $order->nextStepIcon())->textOnPhones()`. Server actions reload the record through `query()` and check `visible()` again before running, so the table's query is the scope of everything it can touch. Bulk actions receive the selected records (or every record matching the search and filters, when the user selects them all) loaded the same way. `headerActions()` adds links to the toolbar and to the empty state.
 
 **State.** Search (`q`), sort (`sort`, `dir`), filters, page and rows per page (`per_page`) live in the URL, so a filtered list can be bookmarked or shared; values that do not match the declared columns and filters are dropped. Other settings: `$defaultSort`, `$defaultDirection`, `$perPageOptions` (the first is the default), `label()` (accessible name), `emptyStateTitle()`, `emptyStateDescription()` and `emptyStateIcon()`. `filteredQuery()` returns the query with the current search, filters and sort (see [Table exports](#table-exports)). Use one table per page (the URL keys are shared).
 
@@ -1276,6 +1276,7 @@ class TodaysDeliveries extends ListWidget
     protected static string $title = 'orders.deliveries_today';
     protected static int $limit = 5;                          // the rest is behind "View all"
     protected static ?string $emptyMessage = 'orders.no_deliveries_today';
+    protected static ?string $metaLabel = 'orders.to_receive';  // says once what the right side is
 
     protected function items(): iterable
     {
