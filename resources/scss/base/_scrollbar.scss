@@ -1,0 +1,38 @@
+// Thin, rounded scrollbars in a tone close to the background, with no arrows.
+// Chrome, Edge and Safari take the ::-webkit-scrollbar rules; scrollbar-width and
+// scrollbar-color are only for Firefox, as Chrome would drop the rest for them.
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+// 10px wide, 4px of it visible.
+::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 99px;
+    background: var(--ap-scrollbar);
+    background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ap-scrollbar-hover);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--ap-scrollbar) transparent;
+    }
+}

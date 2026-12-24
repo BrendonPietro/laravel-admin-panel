@@ -28,14 +28,32 @@
         <ul class="ap-nav__list" role="list">
             @foreach ($entries as $entry)
                 @if ($entry instanceof \BrendonPietro\AdminPanel\Navigation\MenuGroup)
-                    <li class="ap-nav__group">
-                        <p class="ap-nav__heading" id="ap-nav-group-{{ $loop->index }}">{{ $entry->label() }}</p>
+                    @php
+                        $items = $entry->visibleItems($gate);
+                        // The section of the current page opens by itself; the others stay as they were left.
+                        $current = collect($items)->contains(fn ($item) => $item->isActive($request));
+                    @endphp
+                    <li class="ap-nav__group ap-nav__group--collapsible">
+                        <button
+                            type="button"
+                            class="ap-nav__toggle"
+                            id="ap-nav-group-{{ $loop->index }}"
+                            data-ap-nav-toggle="{{ $entry->key() }}"
+                            @if ($current) data-ap-current @endif
+                            aria-expanded="{{ $current ? 'true' : 'false' }}"
+                            aria-controls="ap-nav-group-{{ $loop->index }}-items"
+                        >
+                            <span class="ap-nav__label">{{ $entry->label() }}</span>
+                            <x-admin-panel::icon name="chevron-down" size="sm" />
+                        </button>
 
-                        <ul class="ap-nav__list" role="list" aria-labelledby="ap-nav-group-{{ $loop->index }}">
-                            @foreach ($entry->visibleItems($gate) as $item)
-                                <x-admin-panel::nav-item :item="$item" :gate="$gate" :request="$request" />
-                            @endforeach
-                        </ul>
+                        <div class="ap-nav__collapse" id="ap-nav-group-{{ $loop->index }}-items">
+                            <ul class="ap-nav__list" role="list" aria-labelledby="ap-nav-group-{{ $loop->index }}">
+                                @foreach ($items as $item)
+                                    <x-admin-panel::nav-item :item="$item" :gate="$gate" :request="$request" />
+                                @endforeach
+                            </ul>
+                        </div>
                     </li>
                 @else
                     <x-admin-panel::nav-item :item="$entry" :gate="$gate" :request="$request" />
@@ -43,6 +61,23 @@
             @endforeach
         </ul>
     </nav>
+
+    {{-- The sections left open, before the first paint. --}}
+    <script>
+        (() => {
+            let stored = {};
+
+            try {
+                stored = JSON.parse(localStorage.getItem('ap-nav-groups')) || {};
+            } catch {}
+
+            document.querySelectorAll('[data-ap-nav-toggle]:not([data-ap-current])').forEach((button) => {
+                if (stored[button.dataset.apNavToggle]) {
+                    button.setAttribute('aria-expanded', 'true');
+                }
+            });
+        })();
+    </script>
 
     @isset($footer)
         <div class="ap-sidebar__footer">{{ $footer }}</div>

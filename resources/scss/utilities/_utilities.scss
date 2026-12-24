@@ -197,3 +197,21 @@ $spacing-sides: (
 .ap-sr-only {
     @include m.visually-hidden;
 }
+
+// Logos with a version for the dark theme --------------------------------------
+
+.ap-logo--dark {
+    display: none !important;
+}
+
+@media screen {
+    [data-ap-theme='dark'] {
+        .ap-logo--dark {
+            display: block !important;
+        }
+
+        .ap-logo--light {
+            display: none !important;
+        }
+    }
+}

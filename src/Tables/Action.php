@@ -33,6 +33,12 @@ class Action
 
     protected ?Closure $handler = null;
 
+    protected ?Closure $labelUsing = null;
+
+    protected ?Closure $iconUsing = null;
+
+    protected bool $textOnPhones = false;
+
     protected bool|Closure $visible = true;
 
     /** @var array{message: string|Closure|null, title: string|Closure|null, button: string|Closure|null}|null */
@@ -58,6 +64,48 @@ class Action
         $this->icon = $icon;
 
         return $this;
+    }
+
+    /**
+     * A label for each row, such as the next step of a record: fn ($record) => string.
+     * It names the icon (tooltip and screen readers).
+     */
+    public function labelUsing(Closure $label): static
+    {
+        $this->labelUsing = $label;
+
+        return $this;
+    }
+
+    /** An icon for each row: fn ($record) => string. */
+    public function iconUsing(Closure $icon): static
+    {
+        $this->iconUsing = $icon;
+
+        return $this;
+    }
+
+    /** On phones, where each row is a card, the button shows its text beside the icon. */
+    public function textOnPhones(): static
+    {
+        $this->textOnPhones = true;
+
+        return $this;
+    }
+
+    public function labelFor(mixed $record): string
+    {
+        return $this->labelUsing ? (string) ($this->labelUsing)($record) : $this->label();
+    }
+
+    public function iconFor(mixed $record): ?string
+    {
+        return $this->iconUsing ? (string) ($this->iconUsing)($record) : $this->icon;
+    }
+
+    public function showsTextOnPhones(): bool
+    {
+        return $this->textOnPhones;
     }
 
     /**

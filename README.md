@@ -4,8 +4,8 @@
 
 A fully custom, reusable admin panel for Laravel 13, built from scratch with no UI framework:
 
-- SCSS design system (tokens, grid, utilities) with per-project theming (colors and logo)
-- Responsive layout: sidebar with a permission-aware menu, topbar, breadcrumbs, page header
+- SCSS design system (tokens, grid, utilities) with per-project theming (colors and logo), light and dark
+- Responsive layout: header, menu that opens and closes with collapsible sections, breadcrumbs, page header
 - Blade + Livewire + Alpine.js components: forms, tables, modals, toasts
 - Authentication (login, password reset, optional 2FA)
 - Users, roles and permissions (own implementation, integrated with Laravel Gates/Policies)
@@ -23,6 +23,10 @@ From a demonstration app with made-up data, themed by that app.
 | Sign-in | Dashboard |
 |---|---|
 | ![Sign-in screen](docs/screenshots/sign-in.png) | ![Dashboard with widgets and charts](docs/screenshots/dashboard.png) |
+
+| Dark theme |
+|---|
+| ![The same dashboard in the dark theme](docs/screenshots/dashboard-dark.png) |
 
 | Table with filters in sight | Role permissions |
 |---|---|
@@ -73,6 +77,21 @@ php artisan vendor:publish --tag=admin-panel-config
 
 Translations and views can be published with the `admin-panel-lang` and `admin-panel-views` tags.
 
+## Upgrading from 1.0.0
+
+1.1.0 changes how the panel looks. No view, token or option was removed; views you published keep the old layout. Rebuild your assets (`npm run build`) and check:
+
+- **The logo.** `brand.logo` moved from the dark sidebar to the light header. A logo made for a dark background vanishes there: give one for light backgrounds as `logo`, and the light drawing as `logo_dark` for the dark theme.
+- **The dark theme**, on by default and following the device. Open your own screens in it: fixed colors need the tokens (`ap.token('surface')`, `ap.token('text-color')`…).
+
+To turn the dark theme off:
+
+```dotenv
+ADMIN_PANEL_DARK_MODE=false
+```
+
+or, in a published `config/admin-panel.php`, `'theme' => ['dark_mode' => false]`.
+
 ## Styles and theming
 
 The package ships SCSS sources, compiled by your app's Vite. Install `sass` (`npm install -D sass`), create `resources/scss/admin.scss` and pass any token from [`resources/scss/_settings.scss`](resources/scss/_settings.scss) to theme the panel:
@@ -93,6 +112,41 @@ import '../../vendor/brendonpietro/laravel-admin-panel/resources/js/admin-panel.
 ```
 
 Add both files to the `input` list of `laravel-vite-plugin` in `vite.config.js`. The panel layout loads the entries listed in `admin-panel.vite.entries` (default: `resources/scss/admin.scss` and `resources/js/admin.js`).
+
+`$primary` alone is enough: surfaces, texts, the sidebar, the header and the whole dark theme are derived from it, with the contrast of WCAG AA. Give any other token to have it as you want:
+
+| Tokens | What they paint |
+|---|---|
+| `$body-bg`, `$surface`, `$field-bg`, `$surface-muted` | page and header, cards and dialogs, fields and open lists, hover |
+| `$text-color`, `$text-muted`, `$text-quiet` | text, secondary text, captions and the icons inside fields |
+| `$border-color`, `$control-border`, `$selected-bg` | dividers, the border of checkboxes and radios, selected rows |
+| `$primary-text`, `$focus-ring-color`, `$option-hover-bg` | the primary color as text and icon, the focus ring, hover in menus and open lists |
+| `$topbar-bg`, `$topbar-color`, `$topbar-border-color` | the header |
+| `$sidebar-bg`, `$sidebar-fg`, `$sidebar-accent` | the menu and its badges |
+| `$field-height`, `$field-line-height` (and `…-small-screens`) | every measure of a field and button comes from these two |
+| `$card-radius`, `$toast-radius`, `$topbar-height`, `$sidebar-width`, `$topbar-logo-height` | shapes and frame |
+| `$contrast-colors` | the text on a theme color, e.g. `('primary': #faf6ef)` |
+
+### Dark theme
+
+The panel and the sign-in screens have a dark theme. Until the person chooses with the button in the header (an item of the user menu on phones), it follows the device; the choice stays in the browser, and the page opens in the right theme with no flash. Printing, PDFs and e-mails are always light.
+
+At night the header takes the page color and the menu the card color. A dark `primary` may be only a button fill: text, links, icons and rings then take `primary-text`, a lighter tone of it, unless you give `link-color` or `focus-ring-color`.
+
+Its colors are derived from the light ones. Give your own, by the name of the `--ap-*` token without the prefix, in one map; what depends on a given color follows it:
+
+```scss
+@use '../../vendor/brendonpietro/laravel-admin-panel/resources/scss/admin-panel' as ap with (
+    $primary: #0f766e,
+    $dark: (
+        'body-bg': #101312,
+        'surface': #171b1a,
+        'primary': #7dd3c8,
+    ),
+);
+```
+
+Your own screens follow the theme when their styles use the tokens (`ap.token('surface')`, `ap.token('text-color')`, `ap.token('primary-100')`…): fixed colors stay as written. Turn the dark theme off with `admin-panel.theme.dark_mode` while some screen is not ready. A chart built by your own script can redraw on the `ap:theme-changed` window event.
 
 Every token is also available at runtime as a CSS custom property (`--ap-primary`, `--ap-primary-600`, `--ap-space-4`…), and the forwarded helpers can be used in your own SCSS: `ap.token('primary-600')`, `@include ap.up('md') { … }`.
 
@@ -116,7 +170,17 @@ Wrap panel pages in the layout component. The sidebar, topbar, page title and br
 
 Breadcrumb items are strings or `['label' => …, 'url' => …]` arrays; the last one is the current page. Other slots: `head`, `scripts`, `topbar` and `sidebarFooter`.
 
-The brand name and logo shown in the sidebar come from `admin-panel.brand`. `brand.sign_in_logo` puts another logo on the sign-in screens, shown larger (up to 16 × 11 rem), with the brand name as its alternative text; without it, those screens show `brand.logo` or the name.
+The header holds the menu button, the logo and name, the theme switch and the user. On large screens the button tucks the menu away (the choice stays in the browser) and only the content scrolls; on small ones the menu slides over the page and closes with the button, a click on the page or Esc. Titled menu groups open and close: the group of the current page opens by itself, the others stay as they were left.
+
+The brand comes from `admin-panel.brand`. `logo` is shown in the header, so make it for a light background; `logo_dark` takes its place in the dark theme, and `show_name` writes the name beside it on large screens. `brand.sign_in_logo` (with `sign_in_logo_dark`) puts another logo on the sign-in screens, shown larger (up to 16 × 11 rem), with the brand name as its alternative text; without it, those screens show `brand.logo` or the name.
+
+Inputs and native selects take an `icon` at their start:
+
+```blade
+<x-admin-panel::input name="email" type="email" label="E-mail" icon="mail" />
+```
+
+A field shows its state at its end by itself: a warning when invalid, a lock when read-only, a calendar for dates. A prefix or suffix (`R$`, `kg`) sits inside the field.
 
 The icons of the browser tab and of a phone's home screen come from `brand.app_icons` (URLs or paths in `public/`; what is left out gets no tag):
 
@@ -493,7 +557,7 @@ AdminPanel::icons(resource_path('icons'));
 </x-admin-panel::modal>
 ```
 
-Sizes: `sm`, `md` (default) and `lg`; on small screens the modal opens as a full-width sheet at the bottom. Open or close it by name with the `open-modal` / `close-modal` window events, from JS (`AdminPanel.openModal('edit-order')`) or from Livewire (see below). It uses `role="dialog"` and `aria-modal`, traps focus, closes on Esc, the backdrop or the close button, locks page scroll and gives focus back to the element that opened it. Props: `open` (render it open) and `closeable` (set to `false` to hide the close button and ignore Esc and backdrop clicks).
+Sizes: `sm`, `md` (default) and `lg`; on small screens the modal opens as a full-width sheet at the bottom. Open or close it by name with the `open-modal` / `close-modal` window events, from JS (`AdminPanel.openModal('edit-order')`) or from Livewire (see below). It uses `role="dialog"` and `aria-modal`, traps focus, closes on Esc, the backdrop or the close button, locks page scroll (without shifting anything) and gives focus back to the element that opened it. Props: `open` (render it open) and `closeable` (set to `false` to hide the close button and ignore Esc and backdrop clicks).
 
 ### Confirmation
 
@@ -1021,7 +1085,7 @@ class ProductsTable extends TableComponent
 
 **Filters.** `SelectFilter` (`multiple()`, `searchable()`), `BooleanFilter` (all / yes / no, `labels()` to rename) and `DateRangeFilter` (from / until, inclusive). They filter the column with their name; use `column()` for another one, or `query(fn (Builder $query, $value) => …)` for anything else. Active filters show as chips the user can remove.
 
-**Filters in sight.** By default the filters wait behind the "Filters" button. A table with `$filtersInSight` (or every table, with `admin-panel.tables.filters_in_sight`) shows them above the rows at all times, with a "Clear filters" button (it clears the search too) while the list is filtered. On phones, mark the filters that stay in sight with `primary()`; the others go under "More filters" (with none marked, all of them stay).
+**Filters in sight.** By default the filters wait behind the "Filters" button. A table with `$filtersInSight` (or every table, with `admin-panel.tables.filters_in_sight`) shows them above the rows at all times, with a "Clear filters" button (it clears the search too) while the list is filtered. On phones, mark the filters that stay in sight with `primary()`; the others go under "More filters" (with none marked, all of them stay). With `admin-panel.tables.filters_on_phones` set to `button`, all of them wait behind a "Filters" button instead, and the list starts near the top. Either way, the columns, export and secondary header actions fold under "More" on phones.
 
 ```php
 protected ?bool $filtersInSight = true; // null follows the config
@@ -1042,7 +1106,7 @@ protected function filters(): array
 
 `searchPlaceholder()` says what the search looks for. A table whose default order is not one column (no `$defaultSort`, the order set in `filteredQuery()`) can name it with `defaultSortLabel()`, offered in the sort select of small screens.
 
-**Actions.** Row actions are links (`url()`) or server actions (`handle()`); `confirm()` asks first (the delete texts are the default for `danger()` actions; the message, title and button may be closures that receive the row's record, e.g. `->confirm(fn (Product $product) => __('products.delete_confirm', ['name' => $product->name]))`), and `visible()` hides them per row. Server actions reload the record through `query()` and check `visible()` again before running, so the table's query is the scope of everything it can touch. Bulk actions receive the selected records (or every record matching the search and filters, when the user selects them all) loaded the same way. `headerActions()` adds links to the toolbar and to the empty state.
+**Actions.** Row actions are links (`url()`) or server actions (`handle()`); `confirm()` asks first (the delete texts are the default for `danger()` actions; the message, title and button may be closures that receive the row's record, e.g. `->confirm(fn (Product $product) => __('products.delete_confirm', ['name' => $product->name]))`), and `visible()` hides them per row. An action whose meaning changes with the record says so with `labelUsing()` and `iconUsing()` (the label names the icon, in its tooltip and to screen readers), and `textOnPhones()` shows that label beside the icon on the cards of a phone: `Action::make('advance')->labelUsing(fn (Order $order) => $order->nextStepLabel())->iconUsing(fn (Order $order) => $order->nextStepIcon())->textOnPhones()`. Server actions reload the record through `query()` and check `visible()` again before running, so the table's query is the scope of everything it can touch. Bulk actions receive the selected records (or every record matching the search and filters, when the user selects them all) loaded the same way. `headerActions()` adds links to the toolbar and to the empty state.
 
 **State.** Search (`q`), sort (`sort`, `dir`), filters, page and rows per page (`per_page`) live in the URL, so a filtered list can be bookmarked or shared; values that do not match the declared columns and filters are dropped. Other settings: `$defaultSort`, `$defaultDirection`, `$perPageOptions` (the first is the default), `label()` (accessible name), `emptyStateTitle()`, `emptyStateDescription()` and `emptyStateIcon()`. `filteredQuery()` returns the query with the current search, filters and sort (see [Table exports](#table-exports)). Use one table per page (the URL keys are shared).
 
@@ -1212,6 +1276,7 @@ class TodaysDeliveries extends ListWidget
     protected static string $title = 'orders.deliveries_today';
     protected static int $limit = 5;                          // the rest is behind "View all"
     protected static ?string $emptyMessage = 'orders.no_deliveries_today';
+    protected static ?string $metaLabel = 'orders.to_receive';  // says once what the right side is
 
     protected function items(): iterable
     {

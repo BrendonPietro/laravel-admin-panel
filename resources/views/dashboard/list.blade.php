@@ -1,5 +1,13 @@
 {{-- List widget: $items (list of Dashboard\ListItem), $viewAllUrl, $emptyMessage. --}}
 <x-admin-panel::widget :widget-key="$widgetKey" type="list" :title="$title" :poll-every="$pollEvery">
+    @php($metaLabel ??= null)
+    @if ($metaLabel !== null && ! $failed && collect($items)->contains(fn ($item) => (bool) $item->getMeta()))
+        <x-slot:actions>
+            {{-- Screen readers hear it with each figure instead. --}}
+            <span class="ap-widget__meta-label" aria-hidden="true">{{ $metaLabel }}</span>
+        </x-slot:actions>
+    @endif
+
     @if ($failed)
         @include('admin-panel::dashboard.partials.failed')
     @elseif ($items === [])
@@ -27,7 +35,12 @@
                     @if ($item->getBadge() || $item->getMeta())
                         <div class="ap-widget-list__aside">
                             @if ($item->getMeta())
-                                <span class="ap-widget-list__meta">{{ $item->getMeta() }}</span>
+                                <span class="ap-widget-list__meta">
+                                    @if ($metaLabel !== null)
+                                        <span class="ap-sr-only">{{ $metaLabel }}</span>
+                                    @endif
+                                    {{ $item->getMeta() }}
+                                </span>
                             @endif
 
                             @if ($item->getBadge())

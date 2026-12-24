@@ -5,9 +5,8 @@
     display: flex;
     align-items: flex-start;
     gap: f.space('2');
-    padding: f.space('3');
-    border: 1px solid transparent;
-    border-radius: f.token('radius-md');
+    padding: f.space('3') f.space('4');
+    border-radius: f.token('radius-xl');
     font-size: f.token('font-size-sm');
 
     > .ap-icon {
@@ -18,7 +17,6 @@
 
 @each $name, $color in f.theme-colors() {
     .ap-alert--#{$name} {
-        border-color: f.token('#{$name}-200');
         background: f.token('#{$name}-50');
         color: f.token('#{$name}-800');
     }
@@ -29,7 +27,7 @@
     margin: 0 0 f.space('4');
     padding: f.space('2') f.space('3');
     border: 1px dashed f.token('border-color');
-    border-radius: f.token('radius-md');
+    border-radius: f.token('radius-xl');
     color: f.token('text-muted');
     font-size: f.token('font-size-sm');
 }

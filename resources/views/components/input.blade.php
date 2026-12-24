@@ -10,6 +10,8 @@
     'value' => null,
     'prefix' => null,
     'suffix' => null,
+    // Name of an icon at the start of the field (without a prefix or suffix).
+    'icon' => null,
     // A preset (phone, cpf, cnpj, cpf-cnpj, cep, or one registered in AdminPanel.masks) or a pattern: 9 digit, a letter, * letter or digit.
     'mask' => null,
     'required' => false,
@@ -70,7 +72,15 @@
                 <span class="ap-input-group__addon">{{ $suffix }}</span>
             @endif
         </div>
-    @else
+    @elseif ($type === 'hidden')
         <input {{ $control }} @if (! $field->inRow() && $value !== null && ! is_array($value)) value="{{ $value }}" @endif>
+    @else
+        {{-- The wrapper holds the icons: the one asked for, and those of the states (invalid, read-only, date). --}}
+        <div @class(['ap-control', 'ap-control--icon' => (bool) $icon, 'ap-control--date' => in_array($type, ['date', 'datetime-local', 'month'], true)])>
+            @if ($icon)
+                <x-admin-panel::icon :name="$icon" class="ap-control__icon" />
+            @endif
+            <input {{ $control }} @if (! $field->inRow() && $value !== null && ! is_array($value)) value="{{ $value }}" @endif>
+        </div>
     @endif
 </x-admin-panel::field>

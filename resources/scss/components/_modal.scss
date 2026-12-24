@@ -5,6 +5,16 @@
 // Modal and confirmation dialog. Centered on larger screens; a full-width
 // sheet anchored to the bottom on phones.
 
+// While a dialog is open nothing behind it scrolls. No padding is added in place
+// of the scrollbar: its space is already kept (scrollbar-gutter), so nothing moves.
+html.ap-locked {
+    overflow: hidden;
+
+    .ap-shell--header .ap-shell__main {
+        overflow: hidden;
+    }
+}
+
 .ap-modal {
     position: fixed;
     inset: 0;
@@ -22,7 +32,7 @@
 .ap-modal__backdrop {
     position: absolute;
     inset: 0;
-    background: rgb(15 23 42 / 0.55);
+    background: f.token('backdrop');
 }
 
 .ap-modal__panel {
@@ -32,10 +42,13 @@
     width: 100%;
     max-height: 92vh;
     max-height: 92dvh;
-    border-radius: f.token('radius-xl') f.token('radius-xl') 0 0;
+    border-radius: f.token('card-radius') f.token('card-radius') 0 0;
     background: f.token('surface');
     box-shadow: f.token('shadow-lg');
 
+    --ap-focus-gap: var(--ap-surface);
+
+    @include m.squircle;
     @include m.transition(transform, opacity);
 
     &:focus {
@@ -45,7 +58,7 @@
     @include m.up('sm') {
         max-height: calc(100vh - #{f.space('12')});
         max-height: calc(100dvh - #{f.space('12')});
-        border-radius: f.token('radius-lg');
+        border-radius: f.token('card-radius');
     }
 }
 
@@ -109,6 +122,7 @@
     overflow-y: auto;
     padding: f.space('5');
     overscroll-behavior: contain;
+    scrollbar-gutter: stable;
 }
 
 .ap-modal__footer {
@@ -119,7 +133,6 @@
     gap: f.space('2');
     padding: f.space('4') f.space('5');
     border-block-start: 1px solid f.token('border-color');
-    background: f.token('surface-muted');
     border-end-start-radius: inherit;
     border-end-end-radius: inherit;
 

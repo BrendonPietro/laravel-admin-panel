@@ -234,15 +234,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Theme
+    |--------------------------------------------------------------------------
+    |
+    | `dark_mode`: the panel and the sign-in screens have a dark theme. Until
+    | the person chooses with the button in the header (in the user menu on
+    | phones), it follows the device; the choice is kept in the browser. Its
+    | colors come from the SCSS tokens (see the README). Set to false if the
+    | app's own screens don't use the tokens yet.
+    |
+    */
+
+    'theme' => [
+        'dark_mode' => env('ADMIN_PANEL_DARK_MODE', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Brand
     |--------------------------------------------------------------------------
     |
-    | Name and logo shown in the sidebar. `logo` is a URL or a path relative
-    | to the public directory; when null, the name is shown instead.
+    | Name and logo shown in the header. `logo` is a URL or a path relative
+    | to the public directory, made to be read on a light background; when
+    | null, the name is shown instead. `logo_dark` takes its place in the
+    | dark theme (without it, `logo` shows in both). `show_name` writes the
+    | name beside the logo, on larger screens.
     |
     | `sign_in_logo` is a logo for the sign-in screens only, shown larger than
-    | `logo` (e.g. the full logo with its tagline, too tall for the sidebar).
-    | When null, the sign-in screens show `logo`, or the name.
+    | `logo` (e.g. the full logo with its tagline, too tall for the header),
+    | with `sign_in_logo_dark` for the dark theme. When null, the sign-in
+    | screens show `logo`, or the name.
     |
     | `app_icons` are the icons of the browser tab and of a phone's home
     | screen (URLs or paths in the public directory); what is left null gets
@@ -254,7 +275,10 @@ return [
     'brand' => [
         'name' => env('ADMIN_PANEL_NAME', env('APP_NAME', 'Laravel')),
         'logo' => null,
+        'logo_dark' => null,
+        'show_name' => true,
         'sign_in_logo' => null,
+        'sign_in_logo_dark' => null,
         'app_icons' => [
             'favicon' => null,      // favicon.ico
             'png' => [],            // [16 => 'icons/icon-16.png', 32 => 'icons/icon-32.png']
@@ -318,10 +342,16 @@ return [
     | times, instead of behind the "Filters" button (the package's own screens
     | too). A table says otherwise with its `$filtersInSight` property.
     |
+    | `filters_on_phones` says what happens to them on a phone: with `primary`,
+    | the filters marked primary() stay in sight and the others wait under "More
+    | filters"; with `button`, all of them wait behind a "Filters" button, so the
+    | list starts near the top.
+    |
     */
 
     'tables' => [
         'filters_in_sight' => false,
+        'filters_on_phones' => 'primary',
     ],
 
     /*

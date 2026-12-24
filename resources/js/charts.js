@@ -68,9 +68,10 @@ export function readTheme(element) {
 
 /**
  * Draws the payload on the canvas and returns the Chart (destroy() it when the
- * canvas goes away).
+ * canvas goes away). `animate: false` draws it at once, as when only the
+ * colors changed.
  */
-export function renderChart(canvas, payload) {
+export function renderChart(canvas, payload, { animate = true } = {}) {
     const theme = readTheme(canvas);
 
     // Never two charts on one canvas.
@@ -84,5 +85,11 @@ export function renderChart(canvas, payload) {
         Chart.defaults.color = theme.muted;
     }
 
-    return new Chart(canvas, buildChartConfig(structuredClone(payload), theme));
+    const config = buildChartConfig(structuredClone(payload), theme);
+
+    if (!animate) {
+        config.options.animation = false;
+    }
+
+    return new Chart(canvas, config);
 }

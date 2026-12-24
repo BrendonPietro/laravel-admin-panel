@@ -54,10 +54,15 @@
     font-weight: f.token('font-weight-medium');
 }
 
+.ap-widget__meta-label {
+    color: f.token('text-muted');
+    font-size: f.token('font-size-xs');
+}
+
 .ap-widget__filter {
     width: auto;
-    min-height: 2rem;
-    padding-block: f.space('1');
+    height: 2rem;
+    padding-inline: f.space('3') f.space('8');
     font-size: f.token('font-size-sm');
 }
 
@@ -135,7 +140,9 @@
     }
 
     &:has(.ap-stat__link:hover) {
-        border-color: f.token('primary-300');
+        box-shadow:
+            0 0 0 1px f.token('primary-300'),
+            f.token('card-shadow');
     }
 }
 
@@ -292,11 +299,6 @@
     font-size: f.token('font-size-sm');
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-}
-
-.ap-badge--neutral {
-    background: f.token('surface-muted');
-    color: f.token('text-muted');
 }
 
 // Chart ----------------------------------------------------------------------------

@@ -18,6 +18,8 @@
     'remoteSearch' => null,
     'required' => false,
     'inputClass' => null,
+    // Name of an icon at the start of the native select.
+    'icon' => null,
 ])
 
 @php
@@ -32,16 +34,21 @@
 
 <x-admin-panel::field :field="$field" :label="$label" :hint="$hint" :required="$required" :class="$attributes->get('class')">
     @if (! $custom)
-        <select
-            {{ $attributes->except('class')->merge($field->controlAttributes($hint !== null))->merge(array_filter(['required' => $required ?: null]))->class(['ap-input', 'ap-select', $inputClass]) }}
-        >
-            @if ($placeholderText !== null)
-                <option value="">{{ $placeholderText }}</option>
+        <div @class(['ap-control', 'ap-control--select', 'ap-control--icon' => (bool) $icon])>
+            @if ($icon)
+                <x-admin-panel::icon :name="$icon" class="ap-control__icon" />
             @endif
-            @foreach ($options as $option)
-                <option value="{{ $option['value'] }}" @selected(! $field->inRow() && in_array($option['value'], $selected, true)) @disabled($option['disabled'])>{{ $option['label'] }}</option>
-            @endforeach
-        </select>
+            <select
+                {{ $attributes->except('class')->merge($field->controlAttributes($hint !== null))->merge(array_filter(['required' => $required ?: null]))->class(['ap-input', 'ap-select', $inputClass]) }}
+            >
+                @if ($placeholderText !== null)
+                    <option value="">{{ $placeholderText }}</option>
+                @endif
+                @foreach ($options as $option)
+                    <option value="{{ $option['value'] }}" @selected(! $field->inRow() && in_array($option['value'], $selected, true)) @disabled($option['disabled'])>{{ $option['label'] }}</option>
+                @endforeach
+            </select>
+        </div>
     @else
         @php
             [$model, $rest] = Field::splitModel($attributes->except('class'));

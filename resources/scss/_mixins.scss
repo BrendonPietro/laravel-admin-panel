@@ -20,6 +20,27 @@
     outline-offset: 2px;
 }
 
+// The focus of fields and buttons: 2px of air and a 2px ring, drawn outside, so
+// nothing moves. The transparent outline is what Windows high contrast shows.
+@mixin field-ring($color: f.token('focus-ring-color')) {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow:
+        0 0 0 2px f.token('focus-gap'),
+        0 0 0 4px $color;
+}
+
+@mixin link-hover {
+    filter: brightness(f.token('link-hover-brightness'));
+}
+
+// Rounder corners where the browser draws them.
+@mixin squircle {
+    @supports (corner-shape: superellipse(1.3)) {
+        corner-shape: superellipse(1.3);
+    }
+}
+
 @mixin visually-hidden {
     position: absolute !important;
     width: 1px !important;

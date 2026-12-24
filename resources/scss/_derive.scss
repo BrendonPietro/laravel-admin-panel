@@ -1,0 +1,264 @@
+// Colour arithmetic behind the defaults. It depends on no setting, so that
+// _settings.scss can use it: an app that only informs $primary gets the rest of
+// both themes, light and dark, from here.
+@use 'sass:color';
+@use 'sass:map';
+@use 'sass:math';
+
+// Rounds the channels of a computed color so it compiles to a plain hex value.
+@function round-color($color) {
+    $color: color.to-gamut(color.to-space($color, rgb), $method: local-minde);
+
+    @return rgb(
+        math.round(color.channel($color, 'red', $space: rgb)),
+        math.round(color.channel($color, 'green', $space: rgb)),
+        math.round(color.channel($color, 'blue', $space: rgb)),
+        color.channel($color, 'alpha', $space: rgb)
+    );
+}
+
+@function mix($a, $b, $weight) {
+    @return round-color(color.mix($a, $b, $weight));
+}
+
+// WCAG relative luminance.
+@function luminance($color) {
+    $rgb: (
+        'r': color.channel($color, 'red', $space: rgb),
+        'g': color.channel($color, 'green', $space: rgb),
+        'b': color.channel($color, 'blue', $space: rgb),
+    );
+
+    @each $name, $value in $rgb {
+        $value: math.div($value, 255);
+
+        @if $value <= 0.03928 {
+            $value: math.div($value, 12.92);
+        } @else {
+            $value: math.pow(math.div($value + 0.055, 1.055), 2.4);
+        }
+
+        $rgb: map.merge($rgb, ($name: $value));
+    }
+
+    @return 0.2126 * map.get($rgb, 'r') + 0.7152 * map.get($rgb, 'g') + 0.0722 * map.get($rgb, 'b');
+}
+
+@function contrast-ratio($a, $b) {
+    $la: luminance($a);
+    $lb: luminance($b);
+
+    @return math.div(math.max($la, $lb) + 0.05, math.min($la, $lb) + 0.05);
+}
+
+// Readable text color (white or near-black) on top of $background.
+@function contrast-color($background, $dark: #111827, $light: #fff) {
+    @if contrast-ratio($background, $light) >= contrast-ratio($background, $dark) {
+        @return $light;
+    }
+
+    @return $dark;
+}
+
+@function is-dark($color) {
+    @return luminance($color) < 0.18;
+}
+
+@function _lightness($color) {
+    @return math.div(color.channel($color, 'lightness', $space: oklch), 1%);
+}
+
+@function _chroma($color) {
+    $chroma: color.channel($color, 'chroma', $space: oklch);
+
+    @return $chroma;
+}
+
+@function _hue($color) {
+    // A grey has no hue of its own.
+    @if _chroma($color) < 0.015 {
+        @return 0deg;
+    }
+
+    @return color.channel($color, 'hue', $space: oklch);
+}
+
+// A shade of $source's hue: $lightness in 0–100, $chroma in oklch units.
+// A grey source stays grey.
+@function tone($source, $lightness, $chroma) {
+    @if _chroma($source) < 0.015 {
+        $chroma: 0;
+    }
+
+    @return round-color(oklch(math.percentage(math.div($lightness, 100)) $chroma _hue($source)));
+}
+
+// The same colour at another lightness.
+@function at-lightness($color, $lightness) {
+    $chroma: _chroma($color);
+    $hue: _hue($color);
+
+    @return round-color(oklch(math.percentage(math.div(math.clamp(0, $lightness, 100), 100)) $chroma $hue));
+}
+
+// The surface a field sits on: a touch lighter than the card, short of pure white.
+@function raise($color, $weight: 45%) {
+    @return mix(#fff, $color, $weight);
+}
+
+// $color, darkened or lightened just enough to reach $ratio on every background.
+@function readable($color, $backgrounds, $ratio: 4.5) {
+    $light-page: not is-dark(list-first($backgrounds));
+    $lightness: _lightness($color);
+    $result: $color;
+
+    @while not passes($result, $backgrounds, $ratio) {
+        @if $light-page {
+            $lightness: $lightness - 2;
+        } @else {
+            $lightness: $lightness + 2;
+        }
+
+        @if $lightness <= 0 {
+            @return #000;
+        }
+
+        @if $lightness >= 100 {
+            @return #fff;
+        }
+
+        $result: at-lightness($color, $lightness);
+    }
+
+    @return $result;
+}
+
+@function list-first($value) {
+    @each $item in $value {
+        @return $item;
+    }
+
+    @return $value;
+}
+
+@function passes($color, $backgrounds, $ratio) {
+    @each $background in $backgrounds {
+        @if contrast-ratio($color, $background) < $ratio {
+            @return false;
+        }
+    }
+
+    @return true;
+}
+
+// The primary colour, deep enough to carry the sidebar.
+@function deep($color) {
+    $lightness: math.clamp(22, _lightness($color), 30);
+    $chroma: math.min(_chroma($color), 0.12);
+
+    @return round-color(oklch(math.percentage(math.div($lightness, 100)) $chroma _hue($color)));
+}
+
+@function _pick($overrides, $name, $fallback) {
+    @if map.has-key($overrides, $name) {
+        @return map.get($overrides, $name);
+    }
+
+    @return $fallback;
+}
+
+// The dark theme, derived from the light colours. Every entry of $overrides wins,
+// and what depends on it is derived from it.
+@function dark-palette($primary, $colors, $overrides) {
+    $body: _pick($overrides, 'body-bg', tone($primary, 18, 0.012));
+    $surface: _pick($overrides, 'surface', tone($primary, 22, 0.014));
+    $field: _pick($overrides, 'field-bg', tone($primary, 26, 0.016));
+    $muted: _pick($overrides, 'surface-muted', tone($primary, 28, 0.018));
+    $border: _pick($overrides, 'border-color', tone($primary, 33, 0.02));
+    $text: _pick($overrides, 'text-color', tone($primary, 93, 0.012));
+    $text-muted: _pick($overrides, 'text-muted', tone($primary, 78, 0.025));
+    $quiet: _pick($overrides, 'text-quiet', readable(mix($text-muted, $surface, 88%), ($field, $surface, $muted, $body), 4.5));
+    // A neutral primary turns near white, or its buttons would look switched off.
+    $lift: 72;
+
+    @if _chroma($primary) < 0.03 {
+        $lift: 90;
+    }
+
+    $main: _pick($overrides, 'primary', readable(at-lightness($primary, math.max(_lightness($primary), $lift)), ($surface, $field, $muted, $body), 4.5));
+    $on-main: _pick($overrides, 'primary-contrast', contrast-color($main, tone($primary, 17, 0.02), #fff));
+
+    // At night the menu is a surface like the cards; the brand color stays in
+    // the light theme.
+    $sidebar: _pick($overrides, 'sidebar-bg', $surface);
+
+    // The primary color as text, icon and ring. An app may give a primary that is
+    // only good as a fill: what is read or drawn thin takes a lighter tone of it.
+    $main-text: _pick($overrides, 'primary-text', readable($main, ($surface, $field, $muted, $body), 4.5));
+    $selected: _pick($overrides, 'selected-bg', mix($main-text, $surface, 16%));
+
+    $tokens: (
+        'body-bg': $body,
+        'surface': $surface,
+        'field-bg': $field,
+        'surface-muted': $muted,
+        'border-color': $border,
+        'text-color': $text,
+        'text-muted': $text-muted,
+        'text-quiet': $quiet,
+        'primary': $main,
+        'primary-contrast': $on-main,
+        'primary-text': $main-text,
+        'link-color': _pick($overrides, 'link-color', $main-text),
+        'focus-ring-color': _pick($overrides, 'focus-ring-color', $main-text),
+        'control-accent': _pick($overrides, 'control-accent', $main),
+        'control-accent-contrast': _pick($overrides, 'control-accent-contrast', $on-main),
+        'control-border': readable(mix($text-muted, $surface, 55%), ($surface, $field), 3),
+        'selected-bg': $selected,
+        // Hover in menus and open lists.
+        'option-hover-bg': $selected,
+        'field-readonly-bg': mix($body, $surface, 50%),
+        'switch-off': mix($text-muted, $surface, 28%),
+        'switch-knob': $text,
+        'topbar-bg': $body,
+        'topbar-color': $text,
+        'topbar-border-color': $border,
+        'sidebar-bg': $sidebar,
+        'sidebar-hover-bg': $muted,
+        'sidebar-active-bg': $selected,
+        'sidebar-fg': readable(tone($primary, 84, 0.02), $sidebar, 4.5),
+        'sidebar-fg-active': tone($primary, 97, 0.006),
+        'sidebar-heading-color': readable(tone($primary, 76, 0.03), $sidebar, 4.5),
+        'sidebar-accent': readable(tone($primary, 82, 0.08), $sidebar, 3),
+        'backdrop': rgb(0 0 0 / 0.66),
+        'edge': $text,
+        'shade': #000,
+    );
+
+    // The other theme colours: light enough to be read on the dark surfaces.
+    @each $name, $color in $colors {
+        @if $name != 'primary' {
+            $light: readable(at-lightness($color, math.max(_lightness($color), 70)), ($surface, $field), 4.5);
+            $light: _pick($overrides, $name, $light);
+            $tokens: map.merge(
+                $tokens,
+                (
+                    $name: $light,
+                    '#{$name}-contrast': _pick($overrides, '#{$name}-contrast', contrast-color($light, tone($primary, 17, 0.02), #fff)),
+                )
+            );
+        }
+    }
+
+    // Field errors: the outline and the text.
+    $danger: map.get($tokens, 'danger');
+    $tokens: map.merge(
+        $tokens,
+        (
+            'field-error': $danger,
+            'field-error-text': mix(#fff, $danger, 30%),
+        )
+    );
+
+    @return map.merge($tokens, $overrides);
+}

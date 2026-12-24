@@ -1,11 +1,15 @@
 @use '../functions' as f;
+@use '../mixins' as m;
 
 .ap-card {
     min-width: 0;
-    border: 1px solid f.token('border-color');
-    border-radius: f.token('radius-lg');
+    border-radius: f.token('card-radius');
     background: f.token('surface');
-    box-shadow: f.token('shadow-sm');
+    box-shadow: f.token('card-shadow');
+
+    @include m.squircle;
+
+    --ap-focus-gap: var(--ap-surface);
 }
 
 .ap-card__header {
@@ -42,5 +46,4 @@
     border-block-start: 1px solid f.token('border-color');
     border-end-start-radius: inherit;
     border-end-end-radius: inherit;
-    background: f.token('surface-muted');
 }

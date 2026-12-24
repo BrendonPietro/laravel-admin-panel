@@ -787,6 +787,7 @@ abstract class TableComponent extends Component
             'selectedCount' => $this->selectsAllMatching ? $records->total() : count($this->selected),
             'isFiltered' => $this->searchTerm() !== '' || $activeFilters !== [],
             'filtersInSight' => $this->filtersInSight ?? (bool) config('admin-panel.tables.filters_in_sight'),
+            'filtersOnPhones' => (string) config('admin-panel.tables.filters_on_phones', 'primary'),
             'searchPlaceholder' => $this->searchPlaceholder(),
             'defaultSortLabel' => $this->defaultSortLabel(),
             'perPageOptions' => $this->perPageOptions,

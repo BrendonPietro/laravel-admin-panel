@@ -29,6 +29,8 @@
  */
 
 import { mask, masks, registerFormComponents, registerInputNormalizers, registerLivewireErrorFocus } from './forms.js';
+import { focusContent, lockScroll, registerNavGroups, shell } from './shell.js';
+import { registerTheme, THEME_CHANGED } from './theme.js';
 import { registerLivewireErrorHandling, retryWidget } from './widgets.js';
 
 const TOAST_TYPES = ['success', 'error', 'warning', 'info'];
@@ -92,6 +94,17 @@ window.AdminPanel = Object.assign(window.AdminPanel || {}, api);
 // Phone prefixes (+55, 0) and upper-case codes, before the masks format them.
 registerInputNormalizers(document);
 
+// Frame and theme ---------------------------------------------------------------
+
+registerTheme(window);
+registerNavGroups(window);
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => focusContent(window));
+} else {
+    focusContent(window);
+}
+
 // Alpine components -----------------------------------------------------------
 
 // Dashboard charts: Chart.js is loaded (a separate chunk) the first time a page has one.
@@ -100,19 +113,28 @@ function registerChartComponent(Alpine) {
         // Kept out of Alpine's reactive data: a proxied Chart instance breaks Chart.js.
         let chart = null;
         let destroyed = false;
+        let onTheme = null;
 
         return {
             async init() {
                 const { renderChart } = await import('./charts.js');
 
                 // Removed (filter changed, page left) while Chart.js was loading.
-                if (!destroyed && this.$refs.canvas?.isConnected) {
-                    chart = renderChart(this.$refs.canvas, payload);
+                if (destroyed || !this.$refs.canvas?.isConnected) {
+                    return;
                 }
+
+                chart = renderChart(this.$refs.canvas, payload);
+                // New colors at once when the theme changes.
+                onTheme = () => {
+                    chart = renderChart(this.$refs.canvas, payload, { animate: false });
+                };
+                window.addEventListener(THEME_CHANGED, onTheme);
             },
 
             destroy() {
                 destroyed = true;
+                window.removeEventListener(THEME_CHANGED, onTheme);
                 chart?.destroy();
                 chart = null;
             },
@@ -123,6 +145,15 @@ function registerChartComponent(Alpine) {
 function registerComponents(Alpine) {
     registerFormComponents(Alpine);
     registerChartComponent(Alpine);
+
+    Alpine.data('apShell', () => shell(window));
+
+    Alpine.directive('ap-scroll-lock', (element, { expression }, { effect, evaluateLater, cleanup }) => {
+        const evaluate = evaluateLater(expression);
+
+        effect(() => evaluate((open) => lockScroll(document.documentElement, element, Boolean(open))));
+        cleanup(() => lockScroll(document.documentElement, element, false));
+    });
 
     Alpine.data('apModal', (name, open = false, closeable = true) => ({
         name,

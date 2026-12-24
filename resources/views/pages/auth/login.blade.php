@@ -1,9 +1,6 @@
 @php($withUsername = \BrendonPietro\AdminPanel\Facades\AdminPanel::signsInWithUsername())
 
-<x-admin-panel::auth-layout
-    :title="__('admin-panel::messages.auth_login_title')"
-    :description="__($withUsername ? 'admin-panel::messages.auth_login_description_username' : 'admin-panel::messages.auth_login_description')"
->
+<x-admin-panel::auth-layout :title="__('admin-panel::messages.auth_login_title')">
     <form method="POST" action="{{ route('admin-panel.login.store') }}" class="ap-auth__form" novalidate>
         @csrf
 

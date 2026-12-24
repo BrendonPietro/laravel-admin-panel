@@ -24,7 +24,7 @@ class FeedbackComponentsTest extends TestCase
         $this->assertStringContainsString('aria-labelledby="ap-modal-edit-order-title"', $html);
         $this->assertStringContainsString('<h2 id="ap-modal-edit-order-title" class="ap-modal__title">Edit order</h2>', $html);
         $this->assertStringContainsString('aria-describedby="ap-modal-edit-order-description"', $html);
-        $this->assertStringContainsString('x-trap.inert.noscroll="isOpen"', $html);
+        $this->assertStringContainsString('x-trap.inert="isOpen"', $html);
         $this->assertStringContainsString('x-on:keydown.escape.stop="close()"', $html);
         $this->assertStringContainsString('ap-modal__panel--lg', $html);
         $this->assertStringContainsString('<p>Body</p>', $html);

@@ -4,6 +4,70 @@ All notable changes to this package. The format follows [Keep a Changelog](https
 and versions follow [Semantic Versioning](https://semver.org/): a change that breaks an app using the
 package only ships in a new major version.
 
+## [1.1.0] - 2026-12-24
+
+The panel's new look, with a dark theme.
+
+### Upgrading from 1.0.0
+
+No view, token or option was removed, and views you published keep working with the old layout.
+Rebuild your assets (`npm run build`) and check two things:
+
+1. **`brand.logo` moved to the header.** It showed on the dark sidebar; it now shows on a light
+   header. Look at it there: a logo made for a dark background vanishes. Give a logo for light
+   backgrounds as `logo` and, if you want one for the dark theme, the light drawing as `logo_dark`.
+2. **The dark theme is on**, following the device until the person chooses. Open your own screens
+   in it: fixed colors (white backgrounds, hex text colors, images drawn for white) need the
+   tokens (`ap.token('surface')`, `ap.token('text-color')`…). To keep the panel light only, set
+   `ADMIN_PANEL_DARK_MODE=false` in `.env`, or add `'theme' => ['dark_mode' => false]` to
+   `config/admin-panel.php`.
+
+### Added
+
+- Dark theme for the panel and the sign-in screens, following the device until the person chooses;
+  its colors are derived from the light ones or given in the `$dark` SCSS map. Charts redraw at
+  once. Turn it off with `admin-panel.theme.dark_mode`.
+- A theme from `$primary` alone: surfaces, texts, sidebar, header and dark theme with the contrast
+  of WCAG AA.
+- Tokens for fields (`$field-bg`, `$text-quiet`, `$control-border`, field height and line),
+  selected rows, header, card and toast corners, and `$contrast-colors`.
+- `brand.logo_dark`, `brand.sign_in_logo_dark` and `brand.show_name`.
+- An `icon` prop on inputs and native selects; icons for invalid, read-only and date fields.
+- Menu groups open and close, and the menu can be tucked away on large screens; both are remembered.
+- `tables.filters_on_phones`: with `button`, every filter waits behind a "Filters" button on
+  phones, so the list starts near the top (`primary`, the default, keeps the primary ones in sight).
+- Row actions can say what they do to each record: `labelUsing()`, `iconUsing()` and
+  `textOnPhones()`.
+- `ListWidget::$metaLabel` names once, in the header, the figures on the right of the rows.
+- Every button answers the press.
+
+### Changed
+
+- On phones, the columns, export and secondary header actions of a table fold under "More".
+- Date columns stay on one line.
+- The sign-in screen has no sentence under its title (the strings stay for published views).
+- "From" and "Until" sit under the fields of a date range, which line up with the other filters;
+  the sort icon follows the name in right-aligned columns too.
+- Motion: on a large screen the menu takes 200ms and the content changes place once, under it;
+  the menu doesn't animate when the window crosses the breakpoint; the page dims at the pace of
+  the drawer; check and radio marks grow from 90% with a fade; with animations turned off the
+  spinner fades in place instead of stopping.
+- The menu has 8px on each side of the lines between its sections.
+
+- The header runs over the menu, across the page; on large screens only the content scrolls.
+- In the dark theme the header takes the page color and the menu the card color.
+- `brand.logo` is now shown in the header, on the light background, instead of the dark sidebar:
+  a logo made for a dark background needs to move to `logo_dark`.
+- The dark theme is on by default: screens of the app with fixed colors need the tokens, or set
+  `theme.dark_mode` to false.
+- Fields and buttons: pill shaped, with light and shadow for an edge; 40px high (44px on phones).
+  Own checkboxes and radios; open lists styled where the browser allows it.
+- Cards, tables and dialogs with 24px corners; no accent bars on the active menu item or on toasts;
+  no underlined links.
+- Derived defaults replace the fixed gray ones for surfaces, texts and sidebar; the header is 4.5rem
+  and the sidebar 18rem.
+- Views published before this version keep the old layout (menu over the full height).
+
 ## [1.0.0] - 2026-12-23
 
 First stable release. Requires PHP 8.4 or 8.5 and Laravel 13.
