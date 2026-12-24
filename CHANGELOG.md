@@ -40,6 +40,8 @@ Rebuild your assets (`npm run build`) and check two things:
   `textOnPhones()`.
 - `ListWidget::$metaLabel` names once, in the header, the figures on the right of the rows.
 - Every button answers the press.
+- An open panel stays signed in: it renews the session every 10 minutes while visible and on coming
+  back, and before sending anything it sat on (new route `admin-panel.session`).
 
 ### Changed
 
@@ -66,7 +68,14 @@ Rebuild your assets (`npm run build`) and check two things:
   no underlined links.
 - Derived defaults replace the fixed gray ones for surfaces, texts and sidebar; the header is 4.5rem
   and the sidebar 18rem.
-- Views published before this version keep the old layout (menu over the full height).
+- Views published before this version keep the old layout (menu over the full height) and do not
+  renew the session.
+- The notice of an ended session no longer asks to reload, which lost what was typed: it offers to
+  sign in on another tab. A published `session-expired` view keeps the old one.
+
+### Fixed
+
+- A request that failed (no connection, an ended session) left its button disabled.
 
 ## [1.0.0] - 2026-12-23
 
