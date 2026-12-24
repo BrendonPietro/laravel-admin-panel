@@ -127,7 +127,7 @@ button.ap-topbar__user {
     cursor: pointer;
 
     &:hover {
-        background: f.token('surface-muted');
+        background: f.token('option-hover-bg');
     }
 
     &:focus-visible {

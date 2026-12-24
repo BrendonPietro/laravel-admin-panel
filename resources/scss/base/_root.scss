@@ -8,7 +8,7 @@
 // Runtime tokens. Apps can also override any of them in plain CSS.
 
 // The dark theme, worked out once from the light one and s.$dark.
-$dark: d.dark-palette(s.$primary, s.$sidebar-bg, f.theme-colors(), s.$dark);
+$dark: d.dark-palette(s.$primary, f.theme-colors(), s.$dark);
 
 // Text links brighten on hover when they are deep, and dim when they are not.
 @function link-hover($color) {
@@ -33,7 +33,12 @@ $dark: d.dark-palette(s.$primary, s.$sidebar-bg, f.theme-colors(), s.$dark);
             --ap-#{$name}-#{$step}: #{f.shade($color, $step)};
         }
 
-        // Badges and chips write 800 over 100: deeper still for a light color.
+        // Text is written in 700 over 50 and in 800 over 100: deeper still for a
+        // light color.
+        @if d.contrast-ratio(f.shade($color, 700), f.shade($color, 50)) < 4.5 {
+            --ap-#{$name}-700: #{d.readable(f.shade($color, 700), (f.shade($color, 50), s.$surface), 4.5)};
+        }
+
         @if d.contrast-ratio(f.shade($color, 800), f.shade($color, 100)) < 4.5 {
             --ap-#{$name}-800: #{d.readable(f.shade($color, 800), (f.shade($color, 100), f.shade($color, 50)), 4.5)};
         }
@@ -53,6 +58,7 @@ $dark: d.dark-palette(s.$primary, s.$sidebar-bg, f.theme-colors(), s.$dark);
     --ap-text-color: #{s.$text-color};
     --ap-text-muted: #{s.$text-muted};
     --ap-text-quiet: #{s.$text-quiet};
+    --ap-primary-text: #{s.$primary-text};
     --ap-link-color: #{s.$link-color};
     --ap-link-hover-brightness: #{link-hover(s.$link-color)};
     --ap-focus-ring-color: #{s.$focus-ring-color};
@@ -60,6 +66,7 @@ $dark: d.dark-palette(s.$primary, s.$sidebar-bg, f.theme-colors(), s.$dark);
     --ap-control-accent-contrast: #{f.contrast-color(s.$control-accent)};
     --ap-control-border: #{s.$control-border};
     --ap-selected-bg: #{s.$selected-bg};
+    --ap-option-hover-bg: #{s.$option-hover-bg};
     --ap-field-readonly-bg: #{s.$field-readonly-bg};
     --ap-field-error: var(--ap-danger);
     --ap-field-error-text: var(--ap-danger-700);
@@ -180,6 +187,12 @@ $dark: d.dark-palette(s.$primary, s.$sidebar-bg, f.theme-colors(), s.$dark);
 
             --ap-#{$name}-hover: #{f.hover-color($color, $on)};
 
+            // The shades of the primary are read as text and icons: they come
+            // from its readable tone, not from the fill.
+            @if $name == 'primary' {
+                $color: map.get($dark, 'primary-text');
+            }
+
             @each $step, $amount in f.$shade-steps {
                 --ap-#{$name}-#{$step}: #{f.dark-shade($color, $step, $surface)};
             }
@@ -194,9 +207,9 @@ $dark: d.dark-palette(s.$primary, s.$sidebar-bg, f.theme-colors(), s.$dark);
             }
         } @else {
             $series: (
-                map.get($dark, 'primary'),
+                map.get($dark, 'primary-text'),
                 map.get($dark, 'accent'),
-                d.mix(map.get($dark, 'primary'), $surface, 60%),
+                d.mix(map.get($dark, 'primary-text'), $surface, 60%),
                 map.get($dark, 'secondary'),
                 d.mix(map.get($dark, 'accent'), $surface, 65%),
                 map.get($dark, 'info'),
@@ -213,8 +226,6 @@ $dark: d.dark-palette(s.$primary, s.$sidebar-bg, f.theme-colors(), s.$dark);
         --ap-edge-strength: 16%;
         --ap-shade-strength: 30%;
         --ap-glow: color-mix(in srgb, var(--ap-text-color) 9%, transparent);
-        --ap-sidebar-hover-bg: #{f.mix(map.get($dark, 'sidebar-fg-active'), map.get($dark, 'sidebar-bg'), 8%)};
-        --ap-sidebar-active-bg: #{f.mix(map.get($dark, 'sidebar-fg-active'), map.get($dark, 'sidebar-bg'), 15%)};
         --ap-sidebar-border-color: #{f.mix(map.get($dark, 'sidebar-fg-active'), map.get($dark, 'sidebar-bg'), 12%)};
         --ap-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
         --ap-shadow-md: 0 1px 3px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.35);

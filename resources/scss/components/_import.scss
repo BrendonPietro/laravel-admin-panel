@@ -73,11 +73,11 @@
 
     &:hover,
     &:focus-within {
-        border-color: f.token('primary');
+        border-color: f.token('primary-text');
     }
 
     > .ap-icon {
-        color: f.token('primary');
+        color: f.token('primary-text');
     }
 }
 
@@ -259,7 +259,7 @@
     cursor: pointer;
 
     &:has(input:checked) {
-        border-color: f.token('primary');
+        border-color: f.token('primary-text');
         background: f.token('primary-50');
     }
 

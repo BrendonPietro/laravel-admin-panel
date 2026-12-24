@@ -52,13 +52,17 @@ $text-color: d.tone($primary, 28, 0.03) !default;
 $text-muted: d.tone($primary, 44, 0.03) !default;
 // Captions and the icons inside fields.
 $text-quiet: d.readable(d.mix($text-muted, $surface, 88%), ($field-bg, $surface, $surface-muted, $body-bg), 4.5) !default;
-$link-color: d.readable($primary, ($surface, $body-bg, $field-bg), 4.5) !default;
+// The primary color as text and icon, deeper if it is too light to be read.
+$primary-text: d.readable($primary, ($surface, $body-bg, $field-bg, $surface-muted), 4.5) !default;
+$link-color: $primary-text !default;
 $focus-ring-color: d.readable($primary, ($surface, $body-bg), 3) !default;
 // The fill of checkboxes, radios and switches: the primary color, unless it
 // would not stand out from the field.
 $control-accent: d.readable($primary, ($field-bg, $surface), 3) !default;
 $control-border: d.readable(d.mix($text-muted, $surface, 55%), ($surface, $field-bg), 3) !default;
 $selected-bg: d.mix($primary, $surface, 9%) !default;
+// Hover in menus and open lists.
+$option-hover-bg: $surface-muted !default;
 $field-readonly-bg: $surface-muted !default;
 $switch-off: d.mix($text-muted, $surface, 35%) !default;
 $switch-knob: $field-bg !default;

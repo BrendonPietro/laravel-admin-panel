@@ -169,7 +169,7 @@
 
 // The dark theme, derived from the light colours. Every entry of $overrides wins,
 // and what depends on it is derived from it.
-@function dark-palette($primary, $sidebar-bg, $colors, $overrides) {
+@function dark-palette($primary, $colors, $overrides) {
     $body: _pick($overrides, 'body-bg', tone($primary, 18, 0.012));
     $surface: _pick($overrides, 'surface', tone($primary, 22, 0.014));
     $field: _pick($overrides, 'field-bg', tone($primary, 26, 0.016));
@@ -188,15 +188,14 @@
     $main: _pick($overrides, 'primary', readable(at-lightness($primary, math.max(_lightness($primary), $lift)), ($surface, $field, $muted, $body), 4.5));
     $on-main: _pick($overrides, 'primary-contrast', contrast-color($main, tone($primary, 17, 0.02), #fff));
 
-    $sidebar: $sidebar-bg;
+    // At night the menu is a surface like the cards; the brand color stays in
+    // the light theme.
+    $sidebar: _pick($overrides, 'sidebar-bg', $surface);
 
-    @if is-dark($sidebar-bg) {
-        $sidebar: tone($sidebar-bg, math.min(_lightness($sidebar-bg), 23), math.min(_chroma($sidebar-bg) * 0.6, 0.07));
-    } @else {
-        $sidebar: tone($primary, 19, 0.03);
-    }
-
-    $sidebar: _pick($overrides, 'sidebar-bg', $sidebar);
+    // The primary color as text, icon and ring. An app may give a primary that is
+    // only good as a fill: what is read or drawn thin takes a lighter tone of it.
+    $main-text: _pick($overrides, 'primary-text', readable($main, ($surface, $field, $muted, $body), 4.5));
+    $selected: _pick($overrides, 'selected-bg', mix($main-text, $surface, 16%));
 
     $tokens: (
         'body-bg': $body,
@@ -209,19 +208,24 @@
         'text-quiet': $quiet,
         'primary': $main,
         'primary-contrast': $on-main,
-        'link-color': _pick($overrides, 'link-color', $main),
-        'focus-ring-color': _pick($overrides, 'focus-ring-color', $main),
+        'primary-text': $main-text,
+        'link-color': _pick($overrides, 'link-color', $main-text),
+        'focus-ring-color': _pick($overrides, 'focus-ring-color', $main-text),
         'control-accent': _pick($overrides, 'control-accent', $main),
         'control-accent-contrast': _pick($overrides, 'control-accent-contrast', $on-main),
         'control-border': readable(mix($text-muted, $surface, 55%), ($surface, $field), 3),
-        'selected-bg': mix($main, $surface, 14%),
+        'selected-bg': $selected,
+        // Hover in menus and open lists.
+        'option-hover-bg': $selected,
         'field-readonly-bg': mix($body, $surface, 50%),
         'switch-off': mix($text-muted, $surface, 28%),
         'switch-knob': $text,
         'topbar-bg': $body,
         'topbar-color': $text,
-        'topbar-border-color': $muted,
+        'topbar-border-color': $border,
         'sidebar-bg': $sidebar,
+        'sidebar-hover-bg': $muted,
+        'sidebar-active-bg': $selected,
         'sidebar-fg': readable(tone($primary, 84, 0.02), $sidebar, 4.5),
         'sidebar-fg-active': tone($primary, 97, 0.006),
         'sidebar-heading-color': readable(tone($primary, 76, 0.03), $sidebar, 4.5),

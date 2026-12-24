@@ -98,11 +98,19 @@ function pairs() {
     list.push(
         ['link-color', 'surface', 4.5],
         ['link-color', 'body-bg', 4.5],
+        ['primary-text', 'surface', 4.5],
+        ['primary-text', 'field-bg', 4.5],
+        ['primary-text', 'body-bg', 4.5],
+        ['text-color', 'topbar-bg', 4.5],
+        ['text-color', 'option-hover-bg', 4.5],
+        ['primary-700', 'primary-50', 4.5],
+        ['focus-ring-color', 'body-bg', 3],
         ['primary-contrast', 'primary', 4.5],
         ['primary-contrast', 'primary-hover', 4.5],
         ['sidebar-fg', 'sidebar-bg', 4.5],
         ['sidebar-fg', 'sidebar-hover-bg', 4.5],
         ['sidebar-fg-active', 'sidebar-active-bg', 4.5],
+        ['sidebar-fg', 'sidebar-active-bg', 4.5],
         ['sidebar-heading-color', 'sidebar-bg', 4.5],
         ['field-error-text', 'surface', 4.5],
         ['text-color', 'selected-bg', 4.5],
@@ -140,6 +148,42 @@ for (const [name, primary] of Object.entries(PRIMARIES)) {
         assert.deepEqual(failures, []);
     });
 }
+
+/** The dark theme of a stylesheet, over the light one. */
+function darkOf(source) {
+    const { css } = sass.compileString(source, { loadPaths: [scss] });
+    const declarations = (block) => Object.fromEntries([...block.matchAll(/--ap-([\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]));
+
+    return { ...declarations(css.match(/^:root \{([\s\S]*?)^\}/m)[1]), ...declarations(css.match(/:root\[data-ap-theme=dark\] \{([\s\S]*?)\n {2}\}/)[1]) };
+}
+
+test('a dark primary that is only a fill leaves text, icons and rings on a lighter tone', () => {
+    const dark = darkOf("@use 'admin-panel' with ($primary: #1e3a8a, $dark: ('primary': #315a8f, 'primary-contrast': #f4f4f4));");
+
+    assert.equal(dark.primary, '#315a8f');
+
+    for (const [foreground, background] of [['primary-text', 'surface'], ['link-color', 'surface'], ['focus-ring-color', 'surface'], ['primary-700', 'primary-50'], ['primary-800', 'primary-100'], ['primary-contrast', 'primary']]) {
+        assert.ok(ratio(dark, foreground, background) >= 4.5, `${foreground} on ${background}`);
+    }
+});
+
+test('the header, the focus ring and the selected row of the dark theme can be given apart', () => {
+    const dark = darkOf("@use 'admin-panel' with ($dark: ('topbar-bg': #222233, 'focus-ring-color': #99ccff, 'selected-bg': #334466));");
+
+    assert.equal(dark['topbar-bg'], '#222233');
+    assert.equal(dark['focus-ring-color'], '#99ccff');
+    assert.equal(dark['selected-bg'], '#334466');
+});
+
+test('at night the header takes the page color and the menu the card color', () => {
+    const dark = darkOf("@use 'admin-panel' with ($primary: #0f766e, $dark: ('body-bg': #111111, 'surface': #222222, 'surface-muted': #2a2a2a, 'selected-bg': #334466));");
+
+    assert.equal(dark['topbar-bg'], '#111111');
+    assert.equal(dark['sidebar-bg'], '#222222');
+    assert.equal(dark['sidebar-hover-bg'], '#2a2a2a');
+    assert.equal(dark['sidebar-active-bg'], '#334466');
+    assert.equal(darkOf("@use 'admin-panel' with ($dark: ('sidebar-bg': #102030));")['sidebar-bg'], '#102030');
+});
 
 test('a color of the dark theme wins, and what depends on it follows', () => {
     const { css } = sass.compileString("@use 'admin-panel' with ($dark: ('surface': #202020, 'primary': #e8e2d6, 'chart-1': #abcdef));", { loadPaths: [scss] });

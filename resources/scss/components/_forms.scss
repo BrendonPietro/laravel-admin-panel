@@ -359,7 +359,7 @@ $icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
 
         &:hover,
         &:focus-visible {
-            background: f.token('surface-muted');
+            background: f.token('option-hover-bg');
             outline-offset: -2px;
         }
 
@@ -500,7 +500,7 @@ $icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
 }
 
 :where(input[type='checkbox']:not([role='switch']), input[type='radio']):where(:hover:not(:disabled)) {
-    border-color: f.token('control-accent');
+    border-color: f.token('primary-text');
 }
 
 :where(input[type='checkbox']:not([role='switch']), input[type='radio']):where(:checked, :indeterminate) {
@@ -692,7 +692,7 @@ $icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
     cursor: pointer;
 
     &.is-active {
-        background: f.token('surface-muted');
+        background: f.token('option-hover-bg');
     }
 
     &[aria-selected='true'] {
@@ -708,7 +708,7 @@ $icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
 
 .ap-combobox__check {
     flex: 0 0 auto;
-    color: f.token('control-accent');
+    color: f.token('primary-text');
     visibility: hidden;
 
     [aria-selected='true'] > & {
@@ -872,7 +872,7 @@ $icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
     @include m.transition(border-color, background-color);
 
     .is-dragging > & {
-        border-color: f.token('control-accent');
+        border-color: f.token('primary-text');
         background: f.token('primary-50');
     }
 
