@@ -2,7 +2,6 @@
 
 namespace BrendonPietro\AdminPanel\Tests\Feature;
 
-use BrendonPietro\AdminPanel\Tests\Auth\User;
 use BrendonPietro\AdminPanel\Tests\TestCase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;

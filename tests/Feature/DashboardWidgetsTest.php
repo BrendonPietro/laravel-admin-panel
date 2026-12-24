@@ -352,7 +352,7 @@ class DashboardWidgetsTest extends TestCase
 
         $this->actingAs($this->staff())->get('/admin')->assertOk()
             ->assertSee("x-data=\"apModal('admin-panel-session-expired'", false)
-            ->assertSee('Sua sessão expirou')
-            ->assertSee('Recarregar a página');
+            ->assertSee('Sua sessão terminou')
+            ->assertSee('Entrar em outra aba');
     }
 }
