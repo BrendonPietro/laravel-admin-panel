@@ -17,8 +17,10 @@ return [
     'dashboard_empty_permissions' => 'There are no indicators for your role yet. Use the menu to get to each section.',
 
     // Dashboard widgets
-    'session_expired_title' => 'Your session has expired',
-    'session_expired_text' => 'For your security, reload the page to continue. If you were filling something in, copy it before reloading.',
+    'session_expired_title' => 'Your session has ended',
+    'session_expired_text' => 'Sign in again on another tab and come back to this one. What you typed is still here.',
+    'session_expired_login' => 'Sign in on another tab',
+    'session_restored' => 'Session renewed. You can go on.',
     'session_expired_reload' => 'Reload the page',
     'widget_failed_title' => 'Couldn’t load this',
     'widget_failed_text' => 'Something went wrong while fetching this data. Try again in a moment.',

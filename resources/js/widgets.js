@@ -94,3 +94,37 @@ export function registerLivewireErrorHandling(Livewire, { onExpired, report = ()
         });
     });
 }
+
+/**
+ * Livewire leaves the button of a failed request disabled (no connection, the
+ * session ended). What was enabled when the person acted is enabled again, and
+ * nothing else: what the server renders disabled stays so.
+ */
+export function releaseAfterFailure(document, Livewire, later = (callback) => setTimeout(callback)) {
+    const enabled = new Set();
+
+    const note = (event) => {
+        const form = event.target.closest?.('form');
+        const controls = form ? form.querySelectorAll('button, input, select, textarea') : [event.target.closest?.('button')];
+
+        controls.forEach((control) => {
+            if (control && !control.disabled) {
+                enabled.add(control);
+            }
+        });
+    };
+
+    // Before Livewire disables anything.
+    document.addEventListener('click', note, true);
+    document.addEventListener('submit', note, true);
+
+    Livewire.interceptMessage(({ onSuccess, onFailure }) => {
+        onSuccess(() => enabled.clear());
+        onFailure(() => later(() => {
+            enabled.forEach((control) => {
+                control.disabled = false;
+            });
+            enabled.clear();
+        }));
+    });
+}

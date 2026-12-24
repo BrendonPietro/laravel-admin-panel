@@ -10,6 +10,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if (\BrendonPietro\AdminPanel\Facades\AdminPanel::user() !== null && Route::has('admin-panel.session'))
+        {{-- Keeps this page signed in: every 10 minutes, sooner with a shorter session. --}}
+        <meta name="ap-session" content="{{ route('admin-panel.session') }}" data-login="{{ route('admin-panel.login') }}" data-logout="{{ route('admin-panel.logout') }}" data-every="{{ max(30, min(600, (int) config('session.lifetime') * 30)) }}">
+    @endif
 
     <title>{{ $title ? $title.' · ' : '' }}{{ config('admin-panel.brand.name') }}</title>
 

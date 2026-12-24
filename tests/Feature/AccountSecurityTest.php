@@ -395,6 +395,20 @@ class AccountSecurityTest extends TestCase
         $this->assertNotSame($token, $user->fresh()->remember_token);
     }
 
+    public function test_renewing_does_not_keep_a_session_of_the_old_password(): void
+    {
+        $user = $this->createUser();
+        $this->actingAs($user);
+        $headers = ['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest'];
+
+        $this->get('/admin/session', $headers)->assertOk();
+
+        // Changed elsewhere: by the person on another device, or by a super admin.
+        $user->forceFill(['password' => Hash::make('another-long-password')])->save();
+
+        $this->get('/admin/session', $headers)->assertUnauthorized();
+    }
+
     public function test_changing_the_own_password_keeps_only_this_session(): void
     {
         $user = $this->person();

@@ -291,6 +291,16 @@ AdminPanel::mailFrom(fn () => new Address(settings('mail.address'), settings('ma
 
 People already signed in stay signed in when the mode is turned on. Links sent before it stop working: ask for a new one.
 
+### Staying signed in
+
+An open panel doesn't expire. While the page is visible it renews the session every 10 minutes (sooner if `session.lifetime` is shorter than 20), again when the person comes back to the tab, and before sending anything from a page that sat longer than that. A request refused for a lost session is sent once more after renewing; with "remember me" the person doesn't notice.
+
+Only when they really have to sign in again does a notice show. The page stays as it was, with what they typed: they sign in on another tab and come back.
+
+Renewing is a panel request like any other, so a deactivated user, a password changed elsewhere (account security) or a required second factor are refused. How long a closed or idle panel stays signed in is Laravel's `SESSION_LIFETIME`.
+
+Note that Laravel's sign-out gives the user a new "remember me" token, so signing out on one device ends "remember me" on the others.
+
 ### Protected routes
 
 Every panel route requires a signed-in user. Put your own panel pages in the `admin-panel` middleware group, which adds the login check (and the two-factor requirement, when on) to `admin-panel.middleware`:

@@ -10,6 +10,7 @@ use BrendonPietro\AdminPanel\Http\Controllers\ExportController;
 use BrendonPietro\AdminPanel\Http\Controllers\ImportController;
 use BrendonPietro\AdminPanel\Http\Controllers\ProfileController;
 use BrendonPietro\AdminPanel\Http\Controllers\SecurityPageController;
+use BrendonPietro\AdminPanel\Http\Controllers\SessionController;
 use BrendonPietro\AdminPanel\Http\Controllers\SettingsPageController;
 use BrendonPietro\AdminPanel\Http\Middleware\RedirectIfAuthenticated;
 use Illuminate\Support\Facades\Route;
@@ -64,6 +65,9 @@ Route::prefix(config('admin-panel.path'))
             Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
             Route::get('profile', ProfileController::class)->name('profile');
+
+            // Renews the session of an open panel (resources/js/session.js).
+            Route::get('session', SessionController::class)->name('session');
 
             if (config('admin-panel.dashboard.enabled')) {
                 Route::get('/', DashboardController::class)->name('dashboard');
