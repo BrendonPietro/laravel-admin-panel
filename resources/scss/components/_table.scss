@@ -43,6 +43,20 @@
     }
 }
 
+// A tablet, or a laptop with the menu open: closer cells, so that dates, numbers
+// and values stay on one line without pushing the last column out.
+@include m.up('md') {
+    @media (max-width: 1365.98px) {
+        .ap-table-wrap .ap-table,
+        .ap-card__body .ap-table {
+            th,
+            td {
+                padding-inline: f.space('2');
+            }
+        }
+    }
+}
+
 .ap-table__cell--end {
     text-align: end !important;
     // Money, weights and numbers stay on one line.
