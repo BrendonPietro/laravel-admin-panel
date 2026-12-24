@@ -23,6 +23,8 @@ function fakeRoot() {
         style: {},
         classes,
         classList: {
+            add: (name) => classes.add(name),
+            remove: (name) => classes.delete(name),
             toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
         },
     };
@@ -32,11 +34,20 @@ function fakeRoot() {
 function fakeWindow({ wide = true, storage = fakeStorage(), root = fakeRoot() } = {}) {
     const listeners = [];
     const clicks = [];
+    const timers = new Map();
+    let lastTimer = 0;
 
     return {
         root,
         storage,
         clicks,
+        setTimeout: (callback) => (timers.set(++lastTimer, callback), lastTimer),
+        clearTimeout: (id) => timers.delete(id),
+        runTimers() {
+            const due = [...timers.values()];
+            timers.clear();
+            due.forEach((callback) => callback());
+        },
         resize(toWide) {
             listeners.forEach((listener) => listener({ matches: toWide }));
         },
@@ -186,4 +197,34 @@ test('the content takes the focus, unless something else asked for it', () => {
     assert.equal(focusContent(window({ document: { body, activeElement: {}, getElementById: () => main, querySelector: () => null } })), false);
     assert.equal(focusContent(window({ document: { body, activeElement: body, getElementById: () => main, querySelector: () => ({}) } })), false);
     assert.equal(focused, 1);
+});
+
+test('the menu animates only while the person opens or closes it', () => {
+    for (const wide of [true, false]) {
+        const window = fakeWindow({ wide });
+        const state = started(window);
+        const moving = () => window.root.classes.has('ap-sidebar-moving');
+
+        assert.equal(moving(), false, 'nothing moves when the page opens');
+
+        state.toggleSidebar();
+        assert.equal(moving(), true);
+        window.runTimers();
+        assert.equal(moving(), false);
+
+        state.toggleSidebar();
+        assert.equal(moving(), true);
+    }
+});
+
+test('a window that crosses the breakpoint, like a turned tablet, changes at once', () => {
+    const window = fakeWindow({ wide: true });
+    const state = started(window);
+
+    state.toggleSidebar();
+    window.resize(false);
+    assert.equal(window.root.classes.has('ap-sidebar-moving'), false);
+
+    window.resize(true);
+    assert.equal(window.root.classes.has('ap-sidebar-moving'), false);
 });

@@ -216,6 +216,13 @@
     }
 }
 
+// It moves only when the person opens or closes it (html.ap-sidebar-moving, set
+// by shell.js): a window that crosses the breakpoint, like a tablet being turned,
+// changes at once.
+.ap-shell--header .ap-sidebar {
+    transition: none;
+}
+
 // Below "lg" it slides over the page from the left, and back.
 @include m.down(s.$sidebar-breakpoint) {
     .ap-shell--header .ap-sidebar {
@@ -223,14 +230,20 @@
         visibility: hidden;
         transform: translateX(-100%);
         box-shadow: none;
-        // visibility waits for the way out to end, or the menu would just vanish.
+
+        &.is-open {
+            visibility: visible;
+            transform: none;
+        }
+    }
+
+    // visibility waits for the way out to end, or the menu would just vanish.
+    html.ap-sidebar-moving .ap-shell--header .ap-sidebar {
         transition:
             transform 240ms cubic-bezier(0.4, 0, 0.2, 1),
             visibility 0s linear 240ms;
 
         &.is-open {
-            visibility: visible;
-            transform: none;
             transition:
                 transform 280ms cubic-bezier(0.22, 0.8, 0.3, 1),
                 visibility 0s;
@@ -241,18 +254,21 @@
 // From "lg" up it can be tucked away; the choice is on <html> before the page is
 // painted, so nothing flashes.
 @media screen and (min-width: #{f.breakpoint(s.$sidebar-breakpoint)}) {
-    .ap-shell--header .ap-sidebar {
-        transition:
-            transform 280ms cubic-bezier(0.22, 0.8, 0.3, 1),
-            visibility 0s;
-    }
-
     [data-ap-sidebar='closed'] .ap-shell--header .ap-sidebar {
         visibility: hidden;
         transform: translateX(-100%);
+    }
+
+    html.ap-sidebar-moving .ap-shell--header .ap-sidebar {
         transition:
-            transform 240ms cubic-bezier(0.4, 0, 0.2, 1),
-            visibility 0s linear 240ms;
+            transform 200ms ease,
+            visibility 0s;
+    }
+
+    html.ap-sidebar-moving[data-ap-sidebar='closed'] .ap-shell--header .ap-sidebar {
+        transition:
+            transform 200ms ease,
+            visibility 0s linear 200ms;
     }
 }
 

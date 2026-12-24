@@ -10,6 +10,9 @@ export const SIDEBAR_KEY = 'ap-sidebar';
 
 export const GROUPS_KEY = 'ap-nav-groups';
 
+/** On <html> while the menu is being opened or closed: only then it animates. */
+const MOVING = 'ap-sidebar-moving';
+
 function remember(window, key, value) {
     try {
         window.localStorage.setItem(key, value);
@@ -24,6 +27,14 @@ export function shell(window) {
     const root = document.documentElement;
     let media = null;
     let listener = null;
+    let settling = null;
+
+    const move = () => {
+        root.classList.add(MOVING);
+        window.clearTimeout(settling);
+        // Longer than the slowest of the ways in and out.
+        settling = window.setTimeout(() => root.classList.remove(MOVING), 400);
+    };
 
     return {
         // The drawer, below the breakpoint.
@@ -39,6 +50,8 @@ export function shell(window) {
             this.wide = media.matches;
             listener = (event) => {
                 this.wide = event.matches;
+                window.clearTimeout(settling);
+                root.classList.remove(MOVING);
 
                 if (event.matches) {
                     this.sidebarOpen = false;
@@ -48,6 +61,7 @@ export function shell(window) {
         },
 
         destroy() {
+            window.clearTimeout(settling);
             media?.removeEventListener('change', listener);
         },
 
@@ -72,6 +86,7 @@ export function shell(window) {
                 return;
             }
 
+            move();
             this.sidebarOpen = true;
             this.$nextTick(() => {
                 const menu = document.getElementById('ap-sidebar');
@@ -86,11 +101,13 @@ export function shell(window) {
                 return;
             }
 
+            move();
             this.sidebarOpen = false;
             this.$nextTick(() => this.$refs.sidebarToggle?.focus());
         },
 
         tuck(collapsed) {
+            move();
             this.collapsed = collapsed;
             root.dataset.apSidebar = collapsed ? 'closed' : 'open';
             remember(window, SIDEBAR_KEY, root.dataset.apSidebar);

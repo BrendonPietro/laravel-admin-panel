@@ -506,9 +506,10 @@ input[type='file'] {
     height: 0.75rem;
     background: f.token('control-accent-contrast');
     clip-path: polygon(12% 48%, 2% 60%, 38% 94%, 98% 20%, 86% 9%, 37% 70%);
-    transform: scale(0);
+    opacity: 0;
+    transform: scale(0.9);
 
-    @include m.transition(transform);
+    @include m.transition(transform, opacity);
 }
 
 :where(input[type='radio'])::before {
@@ -517,9 +518,10 @@ input[type='file'] {
     height: 0.5rem;
     border-radius: 50%;
     background: f.token('control-accent-contrast');
-    transform: scale(0);
+    opacity: 0;
+    transform: scale(0.9);
 
-    @include m.transition(transform);
+    @include m.transition(transform, opacity);
 }
 
 :where(input[type='checkbox']:not([role='switch']), input[type='radio']):where(:hover:not(:disabled)) {
@@ -532,6 +534,7 @@ input[type='file'] {
 }
 
 :where(input[type='checkbox']:not([role='switch']), input[type='radio']):where(:checked, :indeterminate)::before {
+    opacity: 1;
     transform: none;
 }
 
