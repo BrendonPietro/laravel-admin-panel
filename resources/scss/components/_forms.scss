@@ -453,6 +453,29 @@ $icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'
     }
 }
 
+// The browser's own file field, with the panel's button.
+input[type='file'] {
+    color: f.token('text-muted');
+    font-size: f.token('font-size-sm');
+
+    &::file-selector-button {
+        min-height: 2rem;
+        margin-inline-end: f.space('3');
+        padding: f.space('1') f.space('3');
+        border: 0;
+        border-radius: 1rem;
+        background: f.token('field-bg');
+        color: f.token('text-color');
+        box-shadow: f.token('field-shadow');
+        font: inherit;
+        cursor: pointer;
+    }
+
+    &::file-selector-button:hover {
+        background: f.token('surface-muted');
+    }
+}
+
 // Checkbox and radio ----------------------------------------------------------
 
 // With their own drawing and a 1.5px border, without which they vanish. Zero
