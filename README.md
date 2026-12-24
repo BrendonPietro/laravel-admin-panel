@@ -73,6 +73,21 @@ php artisan vendor:publish --tag=admin-panel-config
 
 Translations and views can be published with the `admin-panel-lang` and `admin-panel-views` tags.
 
+## Upgrading from 1.0.0
+
+1.1.0 changes how the panel looks. No view, token or option was removed; views you published keep the old layout. Rebuild your assets (`npm run build`) and check:
+
+- **The logo.** `brand.logo` moved from the dark sidebar to the light header. A logo made for a dark background vanishes there: give one for light backgrounds as `logo`, and the light drawing as `logo_dark` for the dark theme.
+- **The dark theme**, on by default and following the device. Open your own screens in it: fixed colors need the tokens (`ap.token('surface')`, `ap.token('text-color')`…).
+
+To turn the dark theme off:
+
+```dotenv
+ADMIN_PANEL_DARK_MODE=false
+```
+
+or, in a published `config/admin-panel.php`, `'theme' => ['dark_mode' => false]`.
+
 ## Styles and theming
 
 The package ships SCSS sources, compiled by your app's Vite. Install `sass` (`npm install -D sass`), create `resources/scss/admin.scss` and pass any token from [`resources/scss/_settings.scss`](resources/scss/_settings.scss) to theme the panel:
@@ -101,6 +116,8 @@ Add both files to the `input` list of `laravel-vite-plugin` in `vite.config.js`.
 | `$body-bg`, `$surface`, `$field-bg`, `$surface-muted` | page and header, cards and dialogs, fields and open lists, hover |
 | `$text-color`, `$text-muted`, `$text-quiet` | text, secondary text, captions and the icons inside fields |
 | `$border-color`, `$control-border`, `$selected-bg` | dividers, the border of checkboxes and radios, selected rows |
+| `$primary-text`, `$focus-ring-color`, `$option-hover-bg` | the primary color as text and icon, the focus ring, hover in menus and open lists |
+| `$topbar-bg`, `$topbar-color`, `$topbar-border-color` | the header |
 | `$sidebar-bg`, `$sidebar-fg`, `$sidebar-accent` | the menu and its badges |
 | `$field-height`, `$field-line-height` (and `…-small-screens`) | every measure of a field and button comes from these two |
 | `$card-radius`, `$toast-radius`, `$topbar-height`, `$sidebar-width`, `$topbar-logo-height` | shapes and frame |
@@ -109,6 +126,8 @@ Add both files to the `input` list of `laravel-vite-plugin` in `vite.config.js`.
 ### Dark theme
 
 The panel and the sign-in screens have a dark theme. Until the person chooses with the button in the header (an item of the user menu on phones), it follows the device; the choice stays in the browser, and the page opens in the right theme with no flash. Printing, PDFs and e-mails are always light.
+
+At night the header takes the page color and the menu the card color. A dark `primary` may be only a button fill: text, links, icons and rings then take `primary-text`, a lighter tone of it, unless you give `link-color` or `focus-ring-color`.
 
 Its colors are derived from the light ones. Give your own, by the name of the `--ap-*` token without the prefix, in one map; what depends on a given color follows it:
 
@@ -157,156 +176,7 @@ Inputs and native selects take an `icon` at their start:
 <x-admin-panel::input name="email" type="email" label="E-mail" icon="mail" />
 ```
 
-A field shows its state at its end by itself: a warning when invalid, a lock when read-only, a calendar for dates. A prefix or suffix (`R# Laravel Admin Panel
-
-[![Tests](https://github.com/BrendonPietro/laravel-admin-panel/actions/workflows/tests.yml/badge.svg)](https://github.com/BrendonPietro/laravel-admin-panel/actions/workflows/tests.yml)
-
-A fully custom, reusable admin panel for Laravel 13, built from scratch with no UI framework:
-
-- SCSS design system (tokens, grid, utilities) with per-project theming (colors and logo), light and dark
-- Responsive layout: header, menu that opens and closes with collapsible sections, breadcrumbs, page header
-- Blade + Livewire + Alpine.js components: forms, tables, modals, toasts
-- Authentication (login, password reset, optional 2FA)
-- Users, roles and permissions (own implementation, integrated with Laravel Gates/Policies)
-- Audit log, typed settings
-- Excel/CSV importer with downloadable templates, Excel/PDF exporter
-- Dashboard widgets (Chart.js)
-- Fully translatable (`en` and `pt_BR` included)
-
-Versions follow [semantic versioning](https://semver.org/): a change that breaks an app using the package only ships in a new major version. Every change is in the [CHANGELOG](CHANGELOG.md).
-
-## Screenshots
-
-From a demonstration app with made-up data, themed by that app.
-
-| Sign-in | Dashboard |
-|---|---|
-| ![Sign-in screen](docs/screenshots/sign-in.png) | ![Dashboard with widgets and charts](docs/screenshots/dashboard.png) |
-
-| Table with filters in sight | Role permissions |
-|---|---|
-| ![Data table with search and filters above the rows](docs/screenshots/table.png) | ![Permission matrix of a role](docs/screenshots/roles.png) |
-
-| Audit log | On a phone |
-|---|---|
-| ![Audit log list](docs/screenshots/audit.png) | <img src="docs/screenshots/table-phone.png" alt="The same table on a phone, one card per row" width="260"> <img src="docs/screenshots/dashboard-phone.png" alt="The dashboard on a phone" width="260"> |
-
-## Requirements
-
-- PHP 8.4 or 8.5
-- Laravel 13
-
-## Installation
-
-> The package is **not on Packagist**: install it straight from GitHub.
-
-Add the repository and the requirement to your app's `composer.json`:
-
-```json
-{
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/BrendonPietro/laravel-admin-panel"
-        }
-    ],
-    "require": {
-        "brendonpietro/laravel-admin-panel": "^1.0"
-    }
-}
-```
-
-Then run:
-
-```bash
-composer update brendonpietro/laravel-admin-panel
-```
-
-The service provider is registered automatically through package auto-discovery.
-
-Publish the config file (optional):
-
-```bash
-php artisan vendor:publish --tag=admin-panel-config
-```
-
-Translations and views can be published with the `admin-panel-lang` and `admin-panel-views` tags.
-
-## Styles and theming
-
-The package ships SCSS sources, compiled by your app's Vite. Install `sass` (`npm install -D sass`), create `resources/scss/admin.scss` and pass any token from [`resources/scss/_settings.scss`](resources/scss/_settings.scss) to theme the panel:
-
-```scss
-@use '../../vendor/brendonpietro/laravel-admin-panel/resources/scss/admin-panel' as ap with (
-    $primary: #0f3d5e,
-    $accent: #e76f51,
-    $sidebar-bg: #0f3d5e,
-    $sidebar-accent: #e76f51,
-);
-```
-
-Create `resources/js/admin.js` too, which loads the panel's script (modals, confirmation dialog, toasts and dashboard charts; it registers Alpine components and relies on the Alpine bundled with Livewire; dashboard charts also need Chart.js, see [Chart.js setup](#chartjs-setup)):
-
-```js
-import '../../vendor/brendonpietro/laravel-admin-panel/resources/js/admin-panel.js';
-```
-
-Add both files to the `input` list of `laravel-vite-plugin` in `vite.config.js`. The panel layout loads the entries listed in `admin-panel.vite.entries` (default: `resources/scss/admin.scss` and `resources/js/admin.js`).
-
-`$primary` alone is enough: surfaces, texts, the sidebar, the header and the whole dark theme are derived from it, with the contrast of WCAG AA. Give any other token to have it as you want:
-
-| Tokens | What they paint |
-|---|---|
-| `$body-bg`, `$surface`, `$field-bg`, `$surface-muted` | page and header, cards and dialogs, fields and open lists, hover |
-| `$text-color`, `$text-muted`, `$text-quiet` | text, secondary text, captions and the icons inside fields |
-| `$border-color`, `$control-border`, `$selected-bg` | dividers, the border of checkboxes and radios, selected rows |
-| `$sidebar-bg`, `$sidebar-fg`, `$sidebar-accent` | the menu and its badges |
-| `$field-height`, `$field-line-height` (and `…-small-screens`) | every measure of a field and button comes from these two |
-| `$card-radius`, `$toast-radius`, `$topbar-height`, `$sidebar-width`, `$topbar-logo-height` | shapes and frame |
-| `$contrast-colors` | the text on a theme color, e.g. `('primary': #faf6ef)` |
-
-### Dark theme
-
-The panel and the sign-in screens have a dark theme. Until the person chooses with the button in the header (an item of the user menu on phones), it follows the device; the choice stays in the browser, and the page opens in the right theme with no flash. Printing, PDFs and e-mails are always light.
-
-Its colors are derived from the light ones. Give your own, by the name of the `--ap-*` token without the prefix, in one map; what depends on a given color follows it:
-
-```scss
-@use '../../vendor/brendonpietro/laravel-admin-panel/resources/scss/admin-panel' as ap with (
-    $primary: #0f766e,
-    $dark: (
-        'body-bg': #101312,
-        'surface': #171b1a,
-        'primary': #7dd3c8,
-    ),
-);
-```
-
-Your own screens follow the theme when their styles use the tokens (`ap.token('surface')`, `ap.token('text-color')`, `ap.token('primary-100')`…): fixed colors stay as written. Turn the dark theme off with `admin-panel.theme.dark_mode` while some screen is not ready. A chart built by your own script can redraw on the `ap:theme-changed` window event.
-
-Every token is also available at runtime as a CSS custom property (`--ap-primary`, `--ap-primary-600`, `--ap-space-4`…), and the forwarded helpers can be used in your own SCSS: `ap.token('primary-600')`, `@include ap.up('md') { … }`.
-
-All classes are prefixed with `ap-`: layout (`ap-grid`, `ap-col-md-6`), components (`ap-card`, `ap-btn ap-btn--primary`) and utilities (`ap-mt-4`, `ap-d-md-flex`, `ap-text-muted`).
-
-## Layout
-
-Wrap panel pages in the layout component. The sidebar, topbar, page title and breadcrumbs (with a link to the panel home) come with it:
-
-```blade
-<x-admin-panel::layout title="Orders" :breadcrumbs="['Orders']">
-    <x-slot:actions>
-        <a href="{{ route('orders.create') }}" class="ap-btn ap-btn--primary">New order</a>
-    </x-slot:actions>
-
-    <x-admin-panel::card title="Today">
-        …
-    </x-admin-panel::card>
-</x-admin-panel::layout>
-```
-
-Breadcrumb items are strings or `['label' => …, 'url' => …]` arrays; the last one is the current page. Other slots: `head`, `scripts`, `topbar` and `sidebarFooter`.
-
-, `kg`) sits inside the field.
+A field shows its state at its end by itself: a warning when invalid, a lock when read-only, a calendar for dates. A prefix or suffix (`R$`, `kg`) sits inside the field.
 
 The icons of the browser tab and of a phone's home screen come from `brand.app_icons` (URLs or paths in `public/`; what is left out gets no tag):
 

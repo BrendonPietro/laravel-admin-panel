@@ -4,9 +4,23 @@ All notable changes to this package. The format follows [Keep a Changelog](https
 and versions follow [Semantic Versioning](https://semver.org/): a change that breaks an app using the
 package only ships in a new major version.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-23
 
-The panel's new look. Nothing to change in an app to get it, but read "Changed" before updating.
+The panel's new look, with a dark theme.
+
+### Upgrading from 1.0.0
+
+No view, token or option was removed, and views you published keep working with the old layout.
+Rebuild your assets (`npm run build`) and check two things:
+
+1. **`brand.logo` moved to the header.** It showed on the dark sidebar; it now shows on a light
+   header. Look at it there: a logo made for a dark background vanishes. Give a logo for light
+   backgrounds as `logo` and, if you want one for the dark theme, the light drawing as `logo_dark`.
+2. **The dark theme is on**, following the device until the person chooses. Open your own screens
+   in it: fixed colors (white backgrounds, hex text colors, images drawn for white) need the
+   tokens (`ap.token('surface')`, `ap.token('text-color')`…). To keep the panel light only, set
+   `ADMIN_PANEL_DARK_MODE=false` in `.env`, or add `'theme' => ['dark_mode' => false]` to
+   `config/admin-panel.php`.
 
 ### Added
 
@@ -24,6 +38,7 @@ The panel's new look. Nothing to change in an app to get it, but read "Changed" 
 ### Changed
 
 - The header runs over the menu, across the page; on large screens only the content scrolls.
+- In the dark theme the header takes the page color and the menu the card color.
 - `brand.logo` is now shown in the header, on the light background, instead of the dark sidebar:
   a logo made for a dark background needs to move to `logo_dark`.
 - The dark theme is on by default: screens of the app with fixed colors need the tokens, or set
