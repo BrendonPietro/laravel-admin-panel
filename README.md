@@ -24,6 +24,10 @@ From a demonstration app with made-up data, themed by that app.
 |---|---|
 | ![Sign-in screen](docs/screenshots/sign-in.png) | ![Dashboard with widgets and charts](docs/screenshots/dashboard.png) |
 
+| Dark theme |
+|---|
+| ![The same dashboard in the dark theme](docs/screenshots/dashboard-dark.png) |
+
 | Table with filters in sight | Role permissions |
 |---|---|
 | ![Data table with search and filters above the rows](docs/screenshots/table.png) | ![Permission matrix of a role](docs/screenshots/roles.png) |
