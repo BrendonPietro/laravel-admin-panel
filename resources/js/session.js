@@ -215,7 +215,8 @@ export function createSessionKeeper(window, settings, { onEnded = () => {}, onRe
     }
 
     function look() {
-        if (document.visibilityState === 'visible' && now() - renewedAt > JUST_RENEWED) {
+        // At once after a sign-in on another tab; otherwise not over and over.
+        if (document.visibilityState === 'visible' && (ended || now() - renewedAt > JUST_RENEWED)) {
             renew();
         }
     }

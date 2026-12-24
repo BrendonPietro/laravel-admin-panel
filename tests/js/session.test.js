@@ -116,6 +116,19 @@ test('signing in elsewhere and coming back restores the page', async () => {
     assert.equal(page.token(), 'new');
 });
 
+test('coming back right after signing in elsewhere restores at once', async () => {
+    let signedIn = false;
+    const page = fakePage({ session: () => (signedIn ? json({ token: 'new' }) : json({}, 401)) });
+
+    page.keeper.start();
+    await page.keeper.renew();
+    signedIn = true;
+    page.listeners.get('focus')();
+    await page.keeper.renew();
+
+    assert.deepEqual(page.events, { ended: 1, restored: 1 });
+});
+
 test('without a connection the request goes and its own answer stands', async () => {
     const page = fakePage({ answers: [json({}, 419)], session: () => Promise.reject(new Error('offline')) });
     const response = await page.keeper.fetch('/livewire/update', update());
