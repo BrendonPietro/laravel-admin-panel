@@ -31,6 +31,7 @@
 import { mask, masks, registerFormComponents, registerInputNormalizers, registerLivewireErrorFocus } from './forms.js';
 import { createSessionKeeper, sessionSettings } from './session.js';
 import { focusContent, lockScroll, registerNavGroups, shell } from './shell.js';
+import { watchTable } from './table-fit.js';
 import { registerTheme, THEME_CHANGED } from './theme.js';
 import { registerLivewireErrorHandling, releaseAfterFailure, retryWidget } from './widgets.js';
 
@@ -168,6 +169,10 @@ function registerComponents(Alpine) {
 
         effect(() => evaluate((open) => lockScroll(document.documentElement, element, Boolean(open))));
         cleanup(() => lockScroll(document.documentElement, element, false));
+    });
+
+    Alpine.directive('ap-fit-table', (element, bindings, { cleanup }) => {
+        cleanup(watchTable(element, window));
     });
 
     Alpine.data('apModal', (name, open = false, closeable = true) => ({

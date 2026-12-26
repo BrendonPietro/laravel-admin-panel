@@ -90,7 +90,7 @@
             @endif
             <div class="ap-table-more__panel" id="{{ $tableId }}-more" x-bind:class="{ 'is-open': open }">
             @if (count($toggleable) > 0)
-                <div class="ap-popover" x-data="{ open: false }" x-on:keydown.escape.stop="open = false; $refs.button.focus()" x-on:click.outside="open = false">
+                <div @class(['ap-popover', 'ap-table-columns-menu--wide' => $cardLines !== []]) x-data="{ open: false }" x-on:keydown.escape.stop="open = false; $refs.button.focus()" x-on:click.outside="open = false">
                     <button
                         type="button"
                         class="ap-btn ap-btn--outline"
@@ -102,7 +102,7 @@
                         <x-admin-panel::icon name="sliders-horizontal" size="sm" />
                         {{ __('admin-panel::messages.table_columns') }}
                     </button>
-                    <div class="ap-popover__panel" id="{{ $tableId }}-columns" x-show="open" x-cloak x-transition.opacity>
+                    <div class="ap-popover__panel" id="{{ $tableId }}-columns" x-show="open" x-cloak x-transition:enter-start="ap-popover__panel--closed" x-transition:leave-end="ap-popover__panel--closed">
                         <fieldset class="ap-table-columns">
                             <legend class="ap-sr-only">{{ __('admin-panel::messages.table_columns') }}</legend>
                             @foreach ($toggleable as $column)
@@ -143,7 +143,7 @@
                             <span class="ap-table-count" title="{{ __('admin-panel::messages.export_in_progress') }}">…</span>
                         @endif
                     </button>
-                    <div class="ap-popover__panel ap-table-export" id="{{ $tableId }}-export" x-show="open" x-cloak x-transition.opacity>
+                    <div class="ap-popover__panel ap-table-export" id="{{ $tableId }}-export" x-show="open" x-cloak x-transition:enter-start="ap-popover__panel--closed" x-transition:leave-end="ap-popover__panel--closed">
                         <p class="ap-table-export__hint">{{ __('admin-panel::messages.export_hint') }}</p>
                         @foreach ($exportFormats as $format)
                             <button type="button" class="ap-table-export__option" wire:click="export(@js($format))" x-on:click="open = false" wire:loading.attr="disabled" wire:target="export">
@@ -315,7 +315,7 @@
     {{-- Announces the result count after searching or filtering --}}
     <div class="ap-sr-only" role="status" aria-live="polite">{{ trans_choice('admin-panel::messages.table_results', $records->total(), ['count' => $records->total()]) }}</div>
 
-    <div class="ap-table-wrap" wire:loading.delay.class="ap-table-wrap--loading">
+    <div class="ap-table-wrap" x-ap-fit-table wire:loading.delay.class="ap-table-wrap--loading">
         @if ($records->isEmpty())
             @if ($isFiltered)
                 <x-admin-panel::empty-state icon="search" :title="__('admin-panel::messages.table_no_results_title')" :description="__('admin-panel::messages.table_no_results_description')">
@@ -335,7 +335,7 @@
                 </x-admin-panel::empty-state>
             @endif
         @else
-            <table class="ap-table ap-table--stack">
+            <table @class(['ap-table', 'ap-table--stack', 'ap-table--compact' => $cardLines !== []])>
                 @if ($tableLabel)
                     <caption class="ap-sr-only">{{ $tableLabel }}</caption>
                 @endif
@@ -394,6 +394,20 @@
                             @foreach ($columns as $column)
                                 <td class="{{ $column->cellClass() }}" data-label="{{ $column->label() }}">{{ $column->render($record) }}</td>
                             @endforeach
+                            @if ($cardLines !== [])
+                                {{-- Phones only: the cells above give way to these lines. --}}
+                                <td class="ap-table__card">
+                                    @foreach ($cardLines as $line)
+                                        <div class="ap-table__card-line">
+                                            @foreach ($line as $column)
+                                                @php($content = $column->render($record)->toHtml())
+                                                @continue(trim($content) === '')
+                                                <span class="ap-table__card-item"><span class="ap-sr-only">{{ $column->label() }}: </span>{!! $content !!}</span>
+                                            @endforeach
+                                        </div>
+                                    @endforeach
+                                </td>
+                            @endif
                             @if ($hasActions)
                                 <td class="ap-table__actions">
                                     <div class="ap-table__actions-group">

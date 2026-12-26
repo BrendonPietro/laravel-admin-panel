@@ -1122,6 +1122,23 @@ protected function filters(): array
 
 On small screens each row becomes a card with label / value pairs, and a select replaces the sortable headers. `.ap-table` and `.ap-badge` can also be used on their own in plain Blade lists.
 
+**Tablets.** Below the `xl` breakpoint a list never scrolls sideways: when the table is wider than its card, each row becomes a block of labelled values, as many side by side as fit, and the headings stay on top as sort buttons. A table of your own gets the same with `x-data x-ap-fit-table` on the element that would scroll, `data-label` on its cells and the `ap-table` class.
+
+**Compact cards.** A list with many columns makes tall cards on a phone. `compactCard()` replaces the label / value pairs with a few lines of the table's choice; it is empty, and the cards unchanged, by default.
+
+```php
+protected function compactCard(): array
+{
+    return [
+        ['name', 'price'],                  // the headline: start … end
+        ['category.name', 'created_at'],
+        ['status', Column::make('stock', __('products.stock'))->value(fn (Product $product) => $product->stock)->number()],
+    ];
+}
+```
+
+A value is the name of a declared column, or a `Column` made only for the card (not in the table, the columns menu or exports); what renders empty is left out. Each value is named for screen readers by its column's label, so make the text stand on its own for those who see it. The card shows what the table chose whatever the columns menu says, and phones don't offer that menu. The row actions stay below: the one with `textOnPhones()` leads as a button, the icons keep to the end.
+
 ## Spreadsheet imports
 
 Publish and run the migrations (`imports`, and `exports` for table exports) if you haven't yet. Declare an importer per entity and register it in a service provider's `boot()`:

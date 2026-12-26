@@ -4,6 +4,27 @@ All notable changes to this package. The format follows [Keep a Changelog](https
 and versions follow [Semantic Versioning](https://semver.org/): a change that breaks an app using the
 package only ships in a new major version.
 
+## [Unreleased]
+
+Upgrading from 1.1.0: rebuild your assets (`npm run build`). Published views keep working: those of `tables.table`, `topbar`, `modal` and `confirm-dialog` keep their old motion, and a published `tables.table` has no compact card and does not reflow.
+
+### Added
+
+- Compact cards on phones: `TableComponent::compactCard()` names what goes on each line, by column or with a `Column` made only for the card. Off by default. The action shown with its text leads as a button, and phones don't offer the columns menu.
+- Lists don't scroll sideways on tablets: below the `xl` breakpoint, one that is wider than its card turns each row into a block of labelled values, with the sort buttons on top (`x-ap-fit-table`, for the app's own tables too: cells need `data-label`).
+- `$transition-easing-enter` (`--ap-transition-easing-enter`).
+
+### Changed
+
+- Dialogs and toasts come in with that easing. Toasts never had an entrance before: the transition written on them did not run inside their list.
+- Dropdown menus open out of their button, from 96% with a fade, in 150ms.
+- Progress bars grow with `transform: scaleX()` instead of `width`. The moving end of the import bar is now straight: the track rounds the ends.
+- From tablets to small laptops, table headings and row actions may take two lines, and the cells are closer.
+
+### Fixed
+
+- On phones, the columns and export menus under "More" no longer leave the screen on the left.
+
 ## [1.1.0] - 2026-12-24
 
 The panel's new look, with a dark theme.

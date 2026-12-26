@@ -4,6 +4,7 @@ namespace BrendonPietro\AdminPanel\Tests\Feature;
 
 use BrendonPietro\AdminPanel\Tables\Column;
 use BrendonPietro\AdminPanel\Tests\Tables\Category;
+use BrendonPietro\AdminPanel\Tests\Tables\CompactProductsTable;
 use BrendonPietro\AdminPanel\Tests\Tables\NextStepProductsTable;
 use BrendonPietro\AdminPanel\Tests\Tables\Product;
 use BrendonPietro\AdminPanel\Tests\Tables\ProductsTable;
@@ -238,6 +239,46 @@ class TableComponentTest extends TestCase
 
         // One secondary thing only (the columns): nothing to fold.
         Livewire::test(ProductsTable::class)->assertDontSeeHtml('ap-table-more__toggle');
+    }
+
+    public function test_phones_get_a_compact_card_only_when_the_table_asks(): void
+    {
+        Livewire::test(ProductsTable::class)
+            ->assertDontSeeHtml('ap-table--compact')
+            ->assertDontSeeHtml('ap-table__card')
+            ->assertDontSeeHtml('ap-table-columns-menu--wide');
+
+        $component = Livewire::test(CompactProductsTable::class)
+            ->assertSeeHtml('ap-table--compact')
+            ->assertSeeHtml('ap-table-columns-menu--wide');
+
+        // One card per row, its values named for screen readers, in the order given.
+        $this->assertSame(3, substr_count($component->html(), 'class="ap-table__card"'));
+        $component->assertSeeInOrder([
+            '<span class="ap-sr-only">Name: </span>Apple pie',
+            '<span class="ap-sr-only">Price: </span>$ 45.00',
+        ], false);
+        // A column hidden in the table is still on the card; a value that exists
+        // only there doesn't become a column, and an empty one is left out.
+        $component
+            ->assertSeeHtml('<span class="ap-sr-only">Weight: </span>1.5 kg')
+            ->assertDontSeeHtml('data-label="Weight"')
+            ->assertSeeHtml('<span class="ap-sr-only">Note: </span>In the shop')
+            ->assertDontSeeHtml('data-label="Note"');
+        $this->assertSame(1, substr_count($component->html(), 'Note: </span>'));
+    }
+
+    public function test_a_compact_card_naming_no_column_fails_loudly(): void
+    {
+        $this->expectExceptionMessage('has no column [nope] for its compact card');
+
+        Livewire::test(new class extends ProductsTable
+        {
+            protected function compactCard(): array
+            {
+                return [['nope']];
+            }
+        });
     }
 
     public function test_date_columns_stay_on_one_line(): void
