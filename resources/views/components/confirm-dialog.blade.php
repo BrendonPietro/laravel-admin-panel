@@ -25,6 +25,7 @@
             x-trap.inert="isOpen"
             x-ap-scroll-lock="isOpen"
             x-on:keydown.escape.stop="cancel()"
+            x-transition:enter="ap-modal__panel--enter"
             x-transition:enter-start="ap-modal__panel--entering"
             x-transition:leave-end="ap-modal__panel--entering"
         >

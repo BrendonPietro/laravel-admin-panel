@@ -291,16 +291,24 @@
     border-radius: f.token('radius-full');
     background: f.token('surface-muted');
 
+    // Grows by scale, so nothing is laid out again. It has no corners of its own
+    // to squash: the track clips it.
     > span {
         display: block;
         block-size: 100%;
-        border-radius: inherit;
         background: f.token('primary');
-        transition: width f.token('transition-duration') f.token('transition-easing');
+        transform-origin: left;
+
+        @include m.transition(transform);
+    }
+
+    [dir='rtl'] & > span {
+        transform-origin: right;
     }
 
     &.is-indeterminate > span {
         inline-size: 30%;
+        border-radius: inherit;
         animation: ap-import-indeterminate 1.4s ease-in-out infinite;
     }
 }

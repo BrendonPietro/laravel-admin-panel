@@ -21,8 +21,6 @@
                 x-on:mouseleave="resume(toast)"
                 x-on:focusin="pause(toast)"
                 x-on:focusout="resume(toast)"
-                x-transition:enter-start="ap-toast--entering"
-                x-transition:leave-end="ap-toast--entering"
             >
                 <span class="ap-toast__icon" aria-hidden="true">
                     @foreach ($icons as $type => $icon)

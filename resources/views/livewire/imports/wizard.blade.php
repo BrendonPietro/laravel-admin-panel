@@ -118,7 +118,7 @@
                     <div class="ap-import__bar is-indeterminate" aria-hidden="true"><span></span></div>
                 @else
                     <div class="ap-import__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $import->progress() }}" aria-label="{{ __('admin-panel::messages.import_progress') }}">
-                        <span style="width: {{ $import->progress() }}%"></span>
+                        <span style="transform: scaleX({{ $import->progress() / 100 }})"></span>
                     </div>
                     <p class="ap-text-muted">{{ __('admin-panel::messages.import_progress_rows', ['done' => number_format($import->processed_rows, 0, ',', '.'), 'total' => number_format($import->total_rows, 0, ',', '.')]) }}</p>
                 @endif
