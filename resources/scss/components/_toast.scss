@@ -41,14 +41,17 @@
 
     @include m.squircle;
     @include m.transition(transform, opacity);
-}
+    transition-timing-function: f.token('transition-easing-enter');
 
-.ap-toast--entering {
-    opacity: 0;
-    transform: translateY(0.5rem);
+    // How it comes in. The stack is an x-for, where Alpine runs no transition:
+    // the browser does it, from here.
+    @starting-style {
+        opacity: 0;
+        transform: translateY(0.5rem);
 
-    @include m.up('sm') {
-        transform: translateX(1rem);
+        @include m.up('sm') {
+            transform: translateX(1rem);
+        }
     }
 }
 

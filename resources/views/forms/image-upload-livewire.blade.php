@@ -112,7 +112,7 @@
                 <li class="ap-upload__item is-uploading">
                     <img class="ap-upload__image" x-bind:src="upload.url" alt="" draggable="false">
                     <div class="ap-upload__progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" x-bind:aria-valuenow="upload.progress" x-bind:aria-label="fill(labels.uploading, { name: upload.name })">
-                        <span class="ap-upload__progress-bar" x-bind:style="`width: ${upload.progress}%`"></span>
+                        <span class="ap-upload__progress-bar" x-bind:style="`transform: scaleX(${upload.progress / 100})`"></span>
                     </div>
                 </li>
             </template>

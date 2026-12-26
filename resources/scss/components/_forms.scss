@@ -949,8 +949,15 @@ input[type='file'] {
     display: block;
     height: 100%;
     background: f.token('primary');
+    // Grows by scale, so nothing is laid out again. It has no corners of its own
+    // to squash: the track clips it.
+    transform-origin: left;
 
-    @include m.transition(width);
+    @include m.transition(transform);
+
+    [dir='rtl'] & {
+        transform-origin: right;
+    }
 }
 
 .ap-upload__errors:empty {

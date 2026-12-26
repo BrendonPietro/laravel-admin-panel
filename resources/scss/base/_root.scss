@@ -150,6 +150,7 @@ $dark: d.dark-palette(s.$primary, f.theme-colors(), s.$dark);
 
     --ap-transition-duration: #{s.$transition-duration};
     --ap-transition-easing: #{s.$transition-easing};
+    --ap-transition-easing-enter: #{s.$transition-easing-enter};
 
     --ap-field-height: #{s.$field-height};
     --ap-field-line-height: #{s.$field-line-height};

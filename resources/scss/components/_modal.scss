@@ -62,6 +62,10 @@ html.ap-locked {
     }
 }
 
+.ap-modal__panel--enter {
+    transition-timing-function: f.token('transition-easing-enter');
+}
+
 .ap-modal__panel--entering {
     opacity: 0;
     transform: translateY(1rem);

@@ -119,6 +119,27 @@ abstract class TableComponent extends Component
     abstract protected function columns(): array;
 
     /**
+     * On phones, a compact card per record instead of the list of label and value
+     * pairs. Each entry is a line of the card, its values spread from start to
+     * end; a value is the name of a column, or a Column made only for the card.
+     * The first line is the headline. Off with an empty list, the default.
+     *
+     *     return [
+     *         ['name', 'price'],
+     *         ['status', Column::make('stock', __('products.stock'))->number()],
+     *     ];
+     *
+     * What goes on the card is the table's choice: the columns menu, which
+     * phones then don't offer, only changes the table.
+     *
+     * @return list<list<string|Column>>
+     */
+    protected function compactCard(): array
+    {
+        return [];
+    }
+
+    /**
      * @return list<Filter>
      */
     protected function filters(): array
@@ -771,6 +792,7 @@ abstract class TableComponent extends Component
         return view('admin-panel::tables.table', [
             'records' => $records,
             'columns' => $this->visibleColumns(),
+            'cardLines' => $this->cardLines(),
             'allColumns' => array_values($this->columnMap()),
             'sortableColumns' => array_values(array_filter($this->columnMap(), fn (Column $column) => $column->isSortable())),
             'sortColumn' => $sort,
@@ -824,6 +846,20 @@ abstract class TableComponent extends Component
     protected function columnMap(): array
     {
         return $this->columnCache ??= collect($this->columns())->keyBy(fn (Column $column) => $column->name)->all();
+    }
+
+    /**
+     * compactCard() with each name turned into its column.
+     *
+     * @return list<list<Column>>
+     */
+    private function cardLines(): array
+    {
+        return array_values(array_map(fn (array $line) => array_values(array_map(
+            fn (string|Column $value) => $value instanceof Column ? $value : ($this->columnMap()[$value]
+                ?? throw new LogicException(static::class." has no column [{$value}] for its compact card.")),
+            $line,
+        )), $this->compactCard()));
     }
 
     /**

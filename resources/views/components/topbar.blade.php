@@ -89,7 +89,7 @@
                     <x-admin-panel::icon name="chevron-down" size="sm" />
                 </button>
 
-                <div class="ap-popover__panel ap-user-menu__panel" id="ap-user-menu" x-show="open" x-cloak x-transition.opacity>
+                <div class="ap-popover__panel ap-user-menu__panel" id="ap-user-menu" x-show="open" x-cloak x-transition:enter-start="ap-popover__panel--closed" x-transition:leave-end="ap-popover__panel--closed">
                     <div class="ap-user-menu__header">
                         <span class="ap-user-menu__name">{{ $userName }}</span>
                         @if ($userLogin && $userLogin !== $userName)

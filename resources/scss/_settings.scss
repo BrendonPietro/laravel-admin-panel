@@ -168,6 +168,8 @@ $z-indexes: (
 
 $transition-duration: 150ms !default;
 $transition-easing: cubic-bezier(0.4, 0, 0.2, 1) !default;
+// How dialogs and toasts come in: a quick start that settles.
+$transition-easing-enter: cubic-bezier(0.23, 1, 0.32, 1) !default;
 
 // Fields and buttons ----------------------------------------------------------
 
