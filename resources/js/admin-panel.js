@@ -21,6 +21,10 @@
  * panel's notice (modal "admin-panel-session-expired") instead of Livewire's
  * native confirm. See widgets.js.
  *
+ * With admin-panel.navigate on, the panel changes screens without reloading the
+ * page (see navigate.js): register Alpine components and listeners once, not per
+ * page load.
+ *
  * Browser events (also what Livewire's $this->dispatch() sends):
  *     toast           { type, message, title?, duration? }
  *     confirm-action  { title?, message?, confirmText?, cancelText?, variant?, livewire?: { id, method, params } }
@@ -29,6 +33,7 @@
  */
 
 import { mask, masks, registerFormComponents, registerInputNormalizers, registerLivewireErrorFocus } from './forms.js';
+import { navigateRedirects, navigateSettings, registerNavigation } from './navigate.js';
 import { createSessionKeeper, sessionSettings } from './session.js';
 import { focusContent, lockScroll, registerNavGroups, shell } from './shell.js';
 import { watchTable } from './table-fit.js';
@@ -114,6 +119,13 @@ const keeper = session
     : null;
 
 keeper?.start();
+
+// Screens changing without a reload (admin-panel.navigate).
+const navigation = navigateSettings(document);
+
+if (navigation) {
+    registerNavigation(window, navigation);
+}
 
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => focusContent(window));
@@ -345,6 +357,10 @@ function registerErrorHandling(Livewire) {
     });
     registerLivewireErrorFocus(Livewire);
     releaseAfterFailure(document, Livewire);
+
+    if (navigation) {
+        navigateRedirects(window, Livewire, navigation);
+    }
 }
 
 if (window.Livewire) {

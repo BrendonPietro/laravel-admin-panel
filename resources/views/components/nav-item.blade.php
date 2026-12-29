@@ -36,6 +36,8 @@
             href="{{ $item->getUrl() }}"
             @class(['ap-nav__link', 'is-active' => $active])
             @if ($active) aria-current="page" @endif
+            {{-- Menu entries only show a page, so they can be fetched before the click. --}}
+            @if (\BrendonPietro\AdminPanel\Navigation\PageNavigation::covers($item->getUrl())) wire:navigate.hover @endif
         >
             @if ($item->getIcon())
                 <x-admin-panel::icon :name="$item->getIcon()" />

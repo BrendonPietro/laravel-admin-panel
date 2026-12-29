@@ -19,6 +19,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Changing screens without reloading
+    |--------------------------------------------------------------------------
+    |
+    | Off by default. When `enabled`, the menu, the panel's links and the
+    | redirects after saving change screens with Livewire's wire:navigate:
+    | the header and the menu stay put, and the menu's pages are fetched ahead
+    | on hover. Back and forward, sign-out, files and links that leave the
+    | panel load normally. `except` lists what else must: paths after the
+    | panel's, where * stands for anything ('orders-pdf', 'reports-*'). See
+    | the README.
+    |
+    */
+
+    'navigate' => [
+        'enabled' => env('ADMIN_PANEL_NAVIGATE', false),
+        'except' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Error pages
     |--------------------------------------------------------------------------
     |

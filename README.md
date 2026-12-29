@@ -196,6 +196,28 @@ The icons of the browser tab and of a phone's home screen come from `brand.app_i
 
 The panel's screens include them by themselves; `<x-admin-panel::app-icons />` puts the same tags in the app's own pages.
 
+### Changing screens without reloading
+
+Off by default. Turn it on and the panel changes screens with Livewire's `wire:navigate`: the header and the menu stay put, only the content changes.
+
+```php
+'navigate' => [
+    'enabled' => true,          // or ADMIN_PANEL_NAVIGATE=true in .env
+    'except' => ['orders/*/pdf'], // paths after the panel's that must load normally
+],
+```
+
+Rebuild your assets (`npm run build`). What it does:
+
+- The menu's entries are fetched ahead when the pointer rests on them. Other links are not, since a link may do something when it is opened.
+- Every link to a panel page changes screens this way, and so do the redirects of Livewire components (after saving, for instance).
+- The menu keeps its scroll, with the current page's entry in sight, also when a page is opened by its address. The group of the current page opens by itself and closes again when the person leaves it, unless they had opened it; what they opened or closed by hand stays so. The theme and the tucked menu stay as they were.
+- The content takes the focus and screen readers hear the new page's title.
+- These load normally: back and forward (the copy kept in memory would show old records), forms posted by the browser (sign-out), links with `target` or `download`, links to other sites or outside the panel, the panel's own file downloads, and what you list in `except` or mark with `data-ap-reload` (on the link or around it).
+- When the answer is not a panel page (the session ended, the app's own error page, a file) or the assets changed, the page is loaded again as usual.
+
+Before turning it on, check the app's own scripts: a page is no longer a fresh start. Register Alpine components and listeners once (on `alpine:init`), not on `DOMContentLoaded`; inline scripts in a page run again on each visit; a timer or a listener on `window` or `document` started by a screen has to be stopped when it goes (use an Alpine component's `destroy()`). List in `except` every address that answers with a file, and any that changes something when opened.
+
 ## Authentication
 
 The panel signs users in with [Laravel Fortify](https://github.com/laravel/fortify) as the backend (password hashing and reset, rate limiting, TOTP two-factor authentication), on the panel's own screens:

@@ -14,6 +14,10 @@
         {{-- Keeps this page signed in: every 10 minutes, sooner with a shorter session. --}}
         <meta name="ap-session" content="{{ route('admin-panel.session') }}" data-login="{{ route('admin-panel.login') }}" data-logout="{{ route('admin-panel.logout') }}" data-every="{{ max(30, min(600, (int) config('session.lifetime') * 30)) }}">
     @endif
+    @if (\BrendonPietro\AdminPanel\Navigation\PageNavigation::enabled())
+        {{-- Screens change without a reload (resources/js/navigate.js); a new version of the assets reloads. --}}
+        <meta name="ap-navigate" content="{{ \BrendonPietro\AdminPanel\Navigation\PageNavigation::path() }}" data-except="{{ json_encode(\BrendonPietro\AdminPanel\Navigation\PageNavigation::except()) }}" data-version="{{ app(\Illuminate\Foundation\Vite::class)->manifestHash(config('admin-panel.vite.build_directory')) }}">
+    @endif
 
     <title>{{ $title ? $title.' · ' : '' }}{{ config('admin-panel.brand.name') }}</title>
 

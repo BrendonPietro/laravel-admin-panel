@@ -76,6 +76,22 @@
                     button.setAttribute('aria-expanded', 'true');
                 }
             });
+@if (\BrendonPietro\AdminPanel\Navigation\PageNavigation::enabled())
+
+            // The menu stays where it is between screens: opened by its address, it starts
+            // with the current page in sight (only the menu scrolls).
+            const nav = document.querySelector('.ap-sidebar__nav');
+            const current = nav?.querySelector('[aria-current="page"]');
+
+            if (current) {
+                const box = nav.getBoundingClientRect();
+                const row = current.getBoundingClientRect();
+
+                if (row.top < box.top || row.bottom > box.bottom) {
+                    nav.scrollTop += row.top - box.top - (box.height - row.height) / 2;
+                }
+            }
+@endif
         })();
     </script>
 
