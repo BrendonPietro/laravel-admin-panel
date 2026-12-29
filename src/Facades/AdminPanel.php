@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Facade;
 /**
  * @method static \BrendonPietro\AdminPanel\AdminPanel menu(\Closure $builder)
  * @method static array<int, \Closure> menuBuilders()
+ * @method static \BrendonPietro\AdminPanel\AdminPanel placeOwnMenuItems(\Closure $place, ?string $section = null)
+ * @method static \Closure|null ownMenuPlacement()
+ * @method static string|null ownMenuSection()
+ * @method static array<int, mixed> trail(array $crumbs, ?string $default = null)
  * @method static \BrendonPietro\AdminPanel\AdminPanel icons(string $directory)
  * @method static \BrendonPietro\AdminPanel\Icons\IconRegistry iconRegistry()
  * @method static \BrendonPietro\AdminPanel\Feedback\ToastManager toast()

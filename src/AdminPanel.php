@@ -13,6 +13,7 @@ use BrendonPietro\AdminPanel\Imports\Importer;
 use BrendonPietro\AdminPanel\Imports\ImporterRegistry;
 use BrendonPietro\AdminPanel\Models\AuditLog;
 use BrendonPietro\AdminPanel\Navigation\Menu;
+use BrendonPietro\AdminPanel\Navigation\MenuItem;
 use BrendonPietro\AdminPanel\Settings\SettingsRegistry;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -36,6 +37,10 @@ class AdminPanel
     protected array $menuBuilders = [];
 
     protected ?Closure $mailSender = null;
+
+    protected ?Closure $ownMenuPlacement = null;
+
+    protected ?string $ownMenuSection = null;
 
     public function __construct(
         protected IconRegistry $icons,
@@ -64,6 +69,52 @@ class AdminPanel
     public function menuBuilders(): array
     {
         return $this->menuBuilders;
+    }
+
+    /**
+     * Puts the panel's own menu entries (users, roles, audit, security and
+     * settings) where the app wants them, instead of the "Access" group and the
+     * settings at the end. The callback gets the menu and the enabled entries by
+     * name, each with its own permission:
+     *
+     *     AdminPanel::placeOwnMenuItems(fn (Menu $menu, array $items) => $menu->add(
+     *         MenuGroup::make('menu.setup')->add(...array_values($items)),
+     *     ), section: 'menu.setup');
+     *
+     * `section` (a translation key or text) is what their screens show in the trail.
+     *
+     * @param  Closure(Menu, array<string, MenuItem>): mixed  $place
+     */
+    public function placeOwnMenuItems(Closure $place, ?string $section = null): static
+    {
+        $this->ownMenuPlacement = $place;
+        $this->ownMenuSection = $section;
+
+        return $this;
+    }
+
+    public function ownMenuPlacement(): ?Closure
+    {
+        return $this->ownMenuPlacement;
+    }
+
+    public function ownMenuSection(): ?string
+    {
+        return $this->ownMenuSection;
+    }
+
+    /**
+     * The breadcrumbs of one of the panel's own screens: under the app's section
+     * when it placed the entries, else under `$default`, else as given.
+     *
+     * @param  array<int, mixed>  $crumbs
+     * @return array<int, mixed>
+     */
+    public function trail(array $crumbs, ?string $default = null): array
+    {
+        $section = $this->ownMenuSection !== null ? __($this->ownMenuSection) : $default;
+
+        return $section === null ? $crumbs : [$section, ...$crumbs];
     }
 
     /**

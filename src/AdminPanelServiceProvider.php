@@ -354,15 +354,16 @@ class AdminPanelServiceProvider extends ServiceProvider
                 );
             }
 
-            $access = [];
+            // The panel's own entries, by name: the app may place them elsewhere.
+            $own = [];
 
             if (config('admin-panel.access.enabled')) {
-                $access[] = MenuItem::make('admin-panel::messages.users')
+                $own['users'] = MenuItem::make('admin-panel::messages.users')
                     ->route('admin-panel.users.index')
                     ->activeOn('admin-panel.users.*')
                     ->icon('users')
                     ->can('users.view');
-                $access[] = MenuItem::make('admin-panel::messages.roles')
+                $own['roles'] = MenuItem::make('admin-panel::messages.roles')
                     ->route('admin-panel.roles.index')
                     ->activeOn('admin-panel.roles.*')
                     ->icon('shield')
@@ -370,7 +371,7 @@ class AdminPanelServiceProvider extends ServiceProvider
             }
 
             if (config('admin-panel.audit.enabled')) {
-                $access[] = MenuItem::make('admin-panel::messages.audit')
+                $own['audit'] = MenuItem::make('admin-panel::messages.audit')
                     ->route('admin-panel.audit.index')
                     ->activeOn('admin-panel.audit.*')
                     ->icon('rotate-ccw-clock')
@@ -378,24 +379,35 @@ class AdminPanelServiceProvider extends ServiceProvider
             }
 
             if (AccountSecurity::enabled() && config('admin-panel.audit.enabled')) {
-                $access[] = MenuItem::make('admin-panel::messages.security')
+                $own['security'] = MenuItem::make('admin-panel::messages.security')
                     ->route('admin-panel.security.index')
                     ->icon('key-round')
                     ->visibleWhen(fn () => AccountSecurity::isSuperAdmin());
             }
 
+            if (config('admin-panel.settings.enabled')) {
+                $own['settings'] = MenuItem::make('admin-panel::messages.settings')
+                    ->route('admin-panel.settings')
+                    ->icon('settings')
+                    ->can('settings.view');
+            }
+
+            $place = $this->app->make(AdminPanel::class)->ownMenuPlacement();
+
+            if ($place !== null) {
+                $place($menu, $own);
+
+                return;
+            }
+
+            $access = array_values(array_diff_key($own, ['settings' => true]));
+
             if ($access !== []) {
                 $menu->add(MenuGroup::make('admin-panel::messages.access')->sort(1000)->add(...$access));
             }
 
-            if (config('admin-panel.settings.enabled')) {
-                $menu->add(
-                    MenuItem::make('admin-panel::messages.settings')
-                        ->route('admin-panel.settings')
-                        ->icon('settings')
-                        ->can('settings.view')
-                        ->sort(2000),
-                );
+            if (isset($own['settings'])) {
+                $menu->add($own['settings']->sort(2000));
             }
         });
     }
