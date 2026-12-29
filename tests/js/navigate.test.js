@@ -8,6 +8,7 @@ import {
     navigateRedirects,
     navigateSettings,
     registerNavigation,
+    rememberPage,
     restorePage,
     staysOnPage,
 } from '../../resources/js/navigate.js';
@@ -234,4 +235,43 @@ test('the next screen keeps the theme, the tucked menu, its scroll and its open 
     assert.equal(root.dataset.apSidebar, 'closed');
     assert.equal(nav.scrollTop, 220);
     assert.deepEqual(groups.map((group) => group.attributes['aria-expanded']), [undefined, 'true']);
+});
+
+/** The menu's buttons as the page has them: sections and items with children. */
+function menuWith({ groups = [], submenus = [] }) {
+    const group = ({ key, open, current = false }) => ({ dataset: { apNavToggle: key }, open, current });
+    const submenu = ({ name, open, current = false }) => ({
+        textContent: `  ${name}  `,
+        classList: { contains: (className) => className === 'is-active' && current },
+        getAttribute: () => String(open),
+    });
+
+    return {
+        documentElement: { dataset: {} },
+        querySelector: () => null,
+        querySelectorAll: (selector) => (selector.startsWith('[data-ap-nav-toggle]')
+            ? groups.map(group).filter((button) => button.open && !(selector.includes(':not([data-ap-current])') && button.current))
+            : submenus.map(submenu)),
+    };
+}
+
+test('the section that opened only for the current page is not carried to the next screen', () => {
+    const page = rememberPage(menuWith({ groups: [{ key: 'orders', open: true, current: true }, { key: 'stock', open: true }, { key: 'finance', open: false }] }));
+
+    assert.deepEqual(page.groups, ['stock']);
+});
+
+test('items with children stay open only when the person opened them', () => {
+    const opened = new Set();
+    const remember = (submenus) => rememberPage(menuWith({ submenus }), opened).submenus;
+
+    // Open by itself, for being the current one.
+    assert.deepEqual(remember([{ name: 'Items', open: true, current: true }, { name: 'Reports', open: false }]), []);
+    // Opened by hand.
+    assert.deepEqual(remember([{ name: 'Items', open: false }, { name: 'Reports', open: true }]), ['Reports']);
+    // Still the person's when its page becomes the current one, and after it.
+    assert.deepEqual(remember([{ name: 'Reports', open: true, current: true }]), ['Reports']);
+    assert.deepEqual(remember([{ name: 'Reports', open: true }]), ['Reports']);
+    // Closed by hand.
+    assert.deepEqual(remember([{ name: 'Reports', open: false, current: true }]), []);
 });

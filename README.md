@@ -211,7 +211,7 @@ Rebuild your assets (`npm run build`). What it does:
 
 - The menu's entries are fetched ahead when the pointer rests on them. Other links are not, since a link may do something when it is opened.
 - Every link to a panel page changes screens this way, and so do the redirects of Livewire components (after saving, for instance).
-- The menu keeps its scroll and its open groups, with the current page's entry in sight, also when a page is opened by its address. The theme and the tucked menu stay as they were.
+- The menu keeps its scroll, with the current page's entry in sight, also when a page is opened by its address. The group of the current page opens by itself and closes again when the person leaves it, unless they had opened it; what they opened or closed by hand stays so. The theme and the tucked menu stay as they were.
 - The content takes the focus and screen readers hear the new page's title.
 - These load normally: back and forward (the copy kept in memory would show old records), forms posted by the browser (sign-out), links with `target` or `download`, links to other sites or outside the panel, the panel's own file downloads, and what you list in `except` or mark with `data-ap-reload` (on the link or around it).
 - When the answer is not a panel page (the session ended, the app's own error page, a file) or the assets changed, the page is loaded again as usual.

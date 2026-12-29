@@ -124,18 +124,32 @@ export function keepCurrentInView(menu) {
     }
 }
 
-const openSubmenus = (document) => [...document.querySelectorAll('.ap-nav__item > [x-data] > button.ap-nav__link[aria-expanded="true"]')];
-
-/** What the next screen must keep of this one. */
-export function rememberPage(document) {
+/**
+ * What the next screen must keep of this one. The section of the current page
+ * opened by itself, so it is not kept: on the next screen it is as the person
+ * left it (a choice made by hand is stored, and the menu applies it). Items with
+ * children have no stored choice: `opened` keeps, from screen to screen, the
+ * ones the person opened.
+ */
+export function rememberPage(document, opened = new Set()) {
     const { dataset } = document.documentElement;
+
+    document.querySelectorAll('.ap-nav__item > [x-data] > button.ap-nav__link').forEach((button) => {
+        const name = button.textContent.trim();
+
+        if (button.getAttribute('aria-expanded') !== 'true') {
+            opened.delete(name);
+        } else if (!button.classList.contains('is-active')) {
+            opened.add(name);
+        }
+    });
 
     return {
         theme: dataset.apTheme,
         sidebar: dataset.apSidebar,
         scroll: document.querySelector(MENU)?.scrollTop ?? 0,
-        groups: [...document.querySelectorAll('[data-ap-nav-toggle][aria-expanded="true"]')].map((button) => button.dataset.apNavToggle),
-        submenus: openSubmenus(document).map((button) => button.textContent.trim()),
+        groups: [...document.querySelectorAll('[data-ap-nav-toggle][aria-expanded="true"]:not([data-ap-current])')].map((button) => button.dataset.apNavToggle),
+        submenus: [...opened],
     };
 }
 
@@ -155,7 +169,7 @@ export function restorePage(window, page) {
         applyTheme(window, page.theme);
     }
 
-    // The sections that were open stay so; the current page's one is already open.
+    // The sections the person had open stay so; the current page's one is already open.
     document.querySelectorAll('[data-ap-nav-toggle]').forEach((button) => {
         if (page.groups.includes(button.dataset.apNavToggle)) {
             button.setAttribute('aria-expanded', 'true');
@@ -196,6 +210,7 @@ function announcer(document) {
 
 export function registerNavigation(window, settings) {
     const { document, location } = window;
+    const opened = new Set();
     let page = null;
 
     const announce = () => {
@@ -226,7 +241,7 @@ export function registerNavigation(window, settings) {
     });
 
     document.addEventListener('livewire:navigating', (event) => {
-        page = rememberPage(document);
+        page = rememberPage(document, opened);
         announcer(document);
         event.detail?.onSwap?.(() => restorePage(window, page));
     });
