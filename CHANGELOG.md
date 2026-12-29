@@ -8,6 +8,10 @@ package only ships in a new major version.
 
 Upgrading from 1.1.0: rebuild your assets (`npm run build`). Published views keep working: those of `tables.table`, `topbar`, `modal` and `confirm-dialog` keep their old motion, and a published `tables.table` has no compact card and does not reflow.
 
+### Security
+
+- Requires `openspout/openspout` 5.20.2 or newer: earlier 5.x releases could run out of memory reading a crafted spreadsheet (GHSA-7g7f-p94m-g5hm, GHSA-pq3h-25qj-3r5g).
+
 ### Added
 
 - Changing screens without reloading the page, with Livewire's `wire:navigate` (`admin-panel.navigate`, off by default): the header and the menu stay put, the menu keeps its scroll, with the current page in sight, and its groups as the person left them, the menu's pages are fetched ahead on hover, and redirects after saving don't reload either. Read "Changing screens without reloading" in the README before turning it on: the app's scripts must not count on a fresh page.
