@@ -27,6 +27,17 @@
     min-height: 100dvh;
 }
 
+// The bar of a screen that takes a while to change (admin-panel.navigate), in the
+// theme's ring color instead of Livewire's blue. Livewire adds its style later.
+#nprogress .bar {
+    background: f.token('focus-ring-color') !important;
+}
+
+#nprogress .spinner-icon {
+    border-top-color: f.token('focus-ring-color') !important;
+    border-left-color: f.token('focus-ring-color') !important;
+}
+
 .ap-shell__main {
     display: flex;
     flex-direction: column;

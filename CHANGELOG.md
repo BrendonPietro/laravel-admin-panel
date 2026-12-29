@@ -10,6 +10,7 @@ Upgrading from 1.1.0: rebuild your assets (`npm run build`). Published views kee
 
 ### Added
 
+- Changing screens without reloading the page, with Livewire's `wire:navigate` (`admin-panel.navigate`, off by default): the header and the menu stay put, the menu keeps its scroll and open groups with the current page in sight, the menu's pages are fetched ahead on hover, and redirects after saving don't reload either. Read "Changing screens without reloading" in the README before turning it on: the app's scripts must not count on a fresh page.
 - Compact cards on phones: `TableComponent::compactCard()` names what goes on each line, by column or with a `Column` made only for the card. Off by default. The action shown with its text leads as a button, and phones don't offer the columns menu.
 - Lists don't scroll sideways on tablets: below the `xl` breakpoint, one that is wider than its card turns each row into a block of labelled values, with the sort buttons on top (`x-ap-fit-table`, for the app's own tables too: cells need `data-label`).
 - `$transition-easing-enter` (`--ap-transition-easing-enter`).
