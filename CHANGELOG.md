@@ -29,6 +29,7 @@ Upgrading from 1.1.0: rebuild your assets (`npm run build`). Published views kee
 
 ### Fixed
 
+- The menu draws the line between sections before an entry on its own that follows one, too: it used to read as part of the section.
 - On phones, the columns and export menus under "More" no longer leave the screen on the left.
 
 ## [1.1.0] - 2026-12-24
