@@ -559,6 +559,22 @@ AdminPanel::menu(function (Menu $menu) {
 
 Items are hidden when the Gate ability fails (`can()`) or a `visibleWhen()` callback returns false; groups and parents without visible items are hidden too. Entries are ordered by `sort()`, then by registration order. The panel home ("Dashboard", route `admin-panel.dashboard`) is added by the package; set `admin-panel.dashboard.view` to render your own page there.
 
+### Placing the panel's own entries
+
+Users, roles, audit, sign-ins and settings come with the package: the first four in an "Access" group, settings at the end. To put them elsewhere:
+
+```php
+AdminPanel::placeOwnMenuItems(function (Menu $menu, array $items) {
+    // $items: the enabled ones, by name (users, roles, audit, security, settings).
+    $menu->add(MenuGroup::make('menu.setup')->sort(900)->add(
+        MenuItem::make('menu.units')->route('units.index'),
+        ...array_values($items),
+    ));
+}, section: 'menu.setup');
+```
+
+Each entry keeps its own permission. `section` (a translation key or text) is what their screens then show in the breadcrumbs; without the call, the menu and the trails are unchanged. An item you leave out of the callback is simply not in the menu.
+
 ## Icons
 
 ```blade

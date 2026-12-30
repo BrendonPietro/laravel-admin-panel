@@ -5,7 +5,7 @@
 
 <x-admin-panel::layout
     :title="$title"
-    :breadcrumbs="[['label' => __('admin-panel::messages.audit'), 'url' => route('admin-panel.audit.index')], $title]"
+    :breadcrumbs="\BrendonPietro\AdminPanel\Facades\AdminPanel::trail([['label' => __('admin-panel::messages.audit'), 'url' => route('admin-panel.audit.index')], $title])"
 >
     <x-slot:actions>
         <x-admin-panel::button variant="outline" icon="chevron-left" :href="route('admin-panel.audit.index')">

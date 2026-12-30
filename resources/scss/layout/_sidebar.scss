@@ -279,7 +279,10 @@
 
 // Sections that open and close -------------------------------------------------
 
-.ap-nav__list > .ap-nav__group--collapsible {
+// An entry on its own right after a section is set apart the same way, or it
+// reads as part of the section.
+.ap-nav__list > .ap-nav__group--collapsible,
+.ap-nav__list > .ap-nav__group--collapsible + .ap-nav__item {
     position: relative;
     margin-block-start: 0;
     padding-block: 0.9375rem 0;
@@ -301,10 +304,6 @@
             height: 0.67px;
         }
     }
-}
-
-.ap-nav__list > .ap-nav__group--collapsible + .ap-nav__item {
-    margin-block-start: f.space('2');
 }
 
 .ap-nav__toggle {
